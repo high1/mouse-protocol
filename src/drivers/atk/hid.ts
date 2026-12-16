@@ -698,16 +698,16 @@ export class AtkHidClient {
     startType: number,
   ): Promise<AtkButtonAssignment> {
     await this.identify();
-    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport()) {
-      throw new Error("R1 macro writes are not available on this connection.");
+    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport() && !this.isA9Air()) {
+      throw new Error("Macro writes are not available on this connection.");
     }
     const button = ATK_R1_BUTTONS[index];
     if (!button) throw new Error("The selected button is invalid.");
     if (!Number.isInteger(macroId) || macroId < 0 || macroId >= ATK_R1_MACRO_SLOT_COUNT) {
-      throw new Error(`An R1 macro slot must be between 0 and ${ATK_R1_MACRO_SLOT_COUNT - 1}.`);
+      throw new Error(`A macro slot must be between 0 and ${ATK_R1_MACRO_SLOT_COUNT - 1}.`);
     }
     if (!Number.isInteger(startType) || startType < 0 || startType > 0xff) {
-      throw new Error("The R1 macro start mode must be a byte.");
+      throw new Error("The macro start mode must be a byte.");
     }
 
     const record = atkPackButtonAssignment({
@@ -731,8 +731,8 @@ export class AtkHidClient {
     options: { startType: number; runCount: number; macroId: number },
   ): Promise<void> {
     await this.identify();
-    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport()) {
-      throw new Error("R1 macro writes are not available on this connection.");
+    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport() && !this.isA9Air()) {
+      throw new Error("Macro writes are not available on this connection.");
     }
     const button = ATK_R1_BUTTONS[index];
     if (!button) throw new Error("The selected button is invalid.");
@@ -740,18 +740,22 @@ export class AtkHidClient {
     // upload overwrite the first button's macro.
     const macroId = options.macroId;
     if (!Number.isInteger(macroId) || macroId < 0 || macroId >= ATK_R1_MACRO_SLOT_COUNT) {
-      throw new Error(`An R1 macro slot must be between 0 and ${ATK_R1_MACRO_SLOT_COUNT - 1}.`);
+      throw new Error(`A macro slot must be between 0 and ${ATK_R1_MACRO_SLOT_COUNT - 1}.`);
     }
     if (!Number.isInteger(options.startType) || options.startType < 0 || options.startType > 0xff) {
-      throw new Error("The R1 macro start mode must be a byte.");
+      throw new Error("The macro start mode must be a byte.");
     }
-    // The button record carries the macro slot and the start mode but no repeat
-    // count, so a loop count the device would ignore is refused instead of
-    // silently saving a macro that runs once.
+    // On R1 transports the button record carries no repeat count, so a loop
+    // count the device would ignore is refused instead of silently saving a
+    // macro that runs once. The A9 Air stores the count in the record's
+    // start-mode byte itself (captured: loop-times binds value2 = count).
     if (options.startType === ATK_R1_MACRO_START_TYPES.loopCount && options.runCount !== 1) {
-      throw new Error(
-        "This connection cannot set how many times an R1 macro repeats; only a single pass is supported.",
-      );
+      if (!this.isA9Air()
+        || !Number.isInteger(options.runCount) || options.runCount < 1 || options.runCount > 249) {
+        throw new Error(
+          "This connection cannot set how many times a macro repeats; only a single pass is supported.",
+        );
+      }
     }
 
     const record = atkPackButtonAssignment({
@@ -759,7 +763,9 @@ export class AtkHidClient {
       label: "Macro",
       keyClass: ATK_BUTTON_CLASS.macro,
       value1: macroId,
-      value2: options.startType,
+      value2: options.startType === ATK_R1_MACRO_START_TYPES.loopCount && this.isA9Air()
+        ? options.runCount
+        : options.startType,
     });
     const table = atkPackAtkR1MacroTable(steps);
     await this.run(async () => {
@@ -785,11 +791,11 @@ export class AtkHidClient {
    */
   async clearR1ButtonMacro(macroId: number): Promise<void> {
     await this.identify();
-    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport()) {
-      throw new Error("R1 macro writes are not available on this connection.");
+    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport() && !this.isA9Air()) {
+      throw new Error("Macro writes are not available on this connection.");
     }
     if (!Number.isInteger(macroId) || macroId < 0 || macroId >= ATK_R1_MACRO_SLOT_COUNT) {
-      throw new Error(`An R1 macro slot must be between 0 and ${ATK_R1_MACRO_SLOT_COUNT - 1}.`);
+      throw new Error(`A macro slot must be between 0 and ${ATK_R1_MACRO_SLOT_COUNT - 1}.`);
     }
     await this.writeR1MacroTable(macroId, atkPackAtkR1MacroTable([]));
     this.lastStatus = null;
@@ -798,11 +804,11 @@ export class AtkHidClient {
   /** Read one stored R1 macro slot and decode its editable keyboard/wheel steps. */
   async readR1ButtonMacro(macroId: number): Promise<AtkR1MacroStepInput[]> {
     await this.identify();
-    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport()) {
-      throw new Error("R1 macro reads are not available on this connection.");
+    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport() && !this.isA9Air()) {
+      throw new Error("Macro reads are not available on this connection.");
     }
     if (!Number.isInteger(macroId) || macroId < 0 || macroId >= ATK_R1_MACRO_SLOT_COUNT) {
-      throw new Error(`An R1 macro slot must be between 0 and ${ATK_R1_MACRO_SLOT_COUNT - 1}.`);
+      throw new Error(`A macro slot must be between 0 and ${ATK_R1_MACRO_SLOT_COUNT - 1}.`);
     }
 
     const base = ATK_R1_MACRO_BASE + macroId * ATK_R1_MACRO_SLOT_LENGTH;

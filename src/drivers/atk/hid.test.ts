@@ -10,6 +10,7 @@ import {
   atkUnpackDpiStageForSensor,
   atkEncodeKeyComboPayload,
   atkEncodeMultimediaPayload,
+  atkPackAtkR1MacroTable,
 } from "@openmouse/protocol/atk";
 import { wePackScalarPair } from "@openmouse/protocol/endgame-gear-we";
 import { AtkHidClient } from "./hid.ts";
@@ -1553,6 +1554,99 @@ test("A9 Air combo assignment can be replaced by a direct assignment", async () 
     reportId === 8 && data[0] === 0x07 && data[3] === 0x68);
   assert.equal(recordWrites.length, 2);
   assert.deepEqual(Array.from(recordWrites[1]!.data.subarray(5, 13)), [...button(1, 4), ...button(1, 8)]);
+});
+
+const A9_OM_TEST_STEPS = [
+  { kind: "key-down", keyCode: 0x14, holdTime: 100 },
+  { kind: "key-up", keyCode: 0x14, holdTime: 100 },
+  { kind: "key-down", keyCode: 0x08, holdTime: 100 },
+  { kind: "key-up", keyCode: 0x08, holdTime: 100 },
+] as const;
+
+test("A9 Air uploads a macro slot and binds loop-times in the record", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  const table = atkPackAtkR1MacroTable(A9_OM_TEST_STEPS);
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x15]),
+    // The upload captures the slot first so a failed write can be undone.
+    reply(0x08, 0x0300, new Array<number>(10).fill(0)),
+    reply(0x08, 0x030a, new Array<number>(10).fill(0)),
+    reply(0x08, 0x0314, new Array<number>(10).fill(0)),
+    reply(0x08, 0x031e, new Array<number>(10).fill(0)),
+    reply(0x08, 0x0328, new Array<number>(10).fill(0)),
+    reply(0x08, 0x0332, new Array<number>(3).fill(0)),
+    // The uploaded payload is read back before the button is bound.
+    reply(0x08, 0x031f, table.slice(31, 41)),
+    reply(0x08, 0x0329, table.slice(41, 51)),
+    reply(0x08, 0x0333, table.slice(51, 53)),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(6, 0, 3)]),
+  ];
+
+  await new AtkHidClient(fake).setR1ButtonMacro(3, A9_OM_TEST_STEPS, {
+    startType: ATK_R1_MACRO_START_TYPES.loopCount,
+    runCount: 3,
+    macroId: 0,
+  });
+
+  const writes = (fake as unknown as FakeAtkDevice).sent.filter(({ data }) => data[0] === 0x07);
+  const macroWrites = writes.filter(({ data }) => data[2] === 0x03);
+  assert.equal(macroWrites.length, 6, "slot written in ten-byte chunks");
+  const uploaded = macroWrites.flatMap(({ data }) => Array.from(data.subarray(5, 5 + data[4]!)));
+  assert.deepEqual(uploaded, table);
+  const bind = writes.find(({ data }) => data[2] === 0x00 && data[3] === 0x68);
+  assert.ok(bind);
+  assert.deepEqual(
+    Array.from(bind!.data.subarray(5, 13)),
+    [...button(1, 4), ...button(6, 0, 3)],
+  );
+});
+
+test("A9 Air binds an existing macro slot without rewriting it", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x15]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+    reply(0x08, 0x0068, [
+      ...button(1, 4),
+      ...button(6, 0, ATK_R1_MACRO_START_TYPES.stopImmediately),
+    ]),
+  ];
+
+  const assignment = await new AtkHidClient(fake).setR1ButtonMacroBinding(
+    3,
+    0,
+    ATK_R1_MACRO_START_TYPES.stopImmediately,
+  );
+  assert.equal(assignment.keyClass, ATK_BUTTON_CLASS.macro);
+  assert.equal(assignment.value1, 0);
+  assert.equal(assignment.value2, ATK_R1_MACRO_START_TYPES.stopImmediately);
+  const writes = (fake as unknown as FakeAtkDevice).sent.filter(({ data }) => data[0] === 0x07);
+  assert.equal(writes.some(({ data }) => data[2] === 0x03), false, "slot untouched");
+});
+
+test("A9 Air reads back the captured macro slot steps", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  const table = atkPackAtkR1MacroTable(A9_OM_TEST_STEPS);
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x15]),
+    reply(0x08, 0x031f, [4]),
+    reply(0x08, 0x0320, table.slice(32, 42)),
+    reply(0x08, 0x032a, table.slice(42, 52)),
+    reply(0x08, 0x0334, [table[52]!]),
+  ];
+
+  assert.deepEqual(await new AtkHidClient(fake).readR1ButtonMacro(0), A9_OM_TEST_STEPS);
+});
+
+test("macro writes are refused off the A9 Air and R1 transports", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [reply(0x10, 0, [0x01, 0x08])]; // F1 Ultimate 2.0
+  await assert.rejects(
+    new AtkHidClient(fake).setR1ButtonMacroBinding(3, 0, ATK_R1_MACRO_START_TYPES.stopImmediately),
+    /not available on this connection/,
+  );
+  assert.equal((fake as unknown as FakeAtkDevice).sent.some(({ data }) => data[0] === 0x07), false);
 });
 
 test("combo writes are refused off the A9 Air identity", async () => {
