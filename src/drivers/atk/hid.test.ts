@@ -1371,35 +1371,45 @@ test("A9 Air wired stage count edits over the generic system-row path", async ()
   assert.deepEqual(Array.from(wrote(fake).subarray(5, 15)).slice(2, 4), [0x02, 0x53]);
 });
 
-test("A9 Air writes one button record at the R1 address and preserves its neighbour", async () => {
-  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
-  (fake as unknown as FakeAtkDevice).replies = [
-    reply(0x10, 0x0000, [0x01, 0x15]),
-    reply(0x08, 0x0060, [...button(1, 1), ...button(1, 2)]),
-    reply(0x08, 0x0060, [...button(1, 1), ...button(2, 1)]),
-  ];
+/** Both A9 Air transports use the same frames for stored-configuration writes. */
+const A9_AIR_TRANSPORTS = [
+  { pid: 0x11d9, name: "Wireless mouse 8k dongle-L" },
+  { pid: 0x120a, name: "ATK A9 Air" },
+] as const;
 
-  const assignment = await new AtkHidClient(fake).setR1ButtonAssignment(1, "dpi-cycle");
-  assert.equal(assignment.label, "DPI cycle");
-  const write = wrote(fake);
-  assert.deepEqual([write[2], write[3], write[4]], [0x00, 0x60, 0x08]);
-  assert.deepEqual(
-    Array.from(write.subarray(5, 13)),
-    [...button(1, 1), ...button(2, 1)],
-  );
+test("A9 Air writes one button record at the R1 address and preserves its neighbour", async () => {
+  for (const { pid, name } of A9_AIR_TRANSPORTS) {
+    const fake = device(pid, name);
+    (fake as unknown as FakeAtkDevice).replies = [
+      reply(0x10, 0x0000, [0x01, 0x15]),
+      reply(0x08, 0x0060, [...button(1, 1), ...button(1, 2)]),
+      reply(0x08, 0x0060, [...button(1, 1), ...button(2, 1)]),
+    ];
+
+    const assignment = await new AtkHidClient(fake).setR1ButtonAssignment(1, "dpi-cycle");
+    assert.equal(assignment.label, "DPI cycle");
+    const write = wrote(fake);
+    assert.deepEqual([write[2], write[3], write[4]], [0x00, 0x60, 0x08]);
+    assert.deepEqual(
+      Array.from(write.subarray(5, 13)),
+      [...button(1, 1), ...button(2, 1)],
+    );
+  }
 });
 
 test("A9 Air switches configuration banks with readback", async () => {
-  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
-  const transport = fake as unknown as FakeAtkDevice;
-  transport.ignoredCommands.add(0x0f);
-  transport.replies = [reply(0x10, 0, [0x01, 0x15]), reply(0x0e, 0, [1])];
+  for (const { pid, name } of A9_AIR_TRANSPORTS) {
+    const fake = device(pid, name);
+    const transport = fake as unknown as FakeAtkDevice;
+    transport.ignoredCommands.add(0x0f);
+    transport.replies = [reply(0x10, 0, [0x01, 0x15]), reply(0x0e, 0, [1])];
 
-  assert.equal(await new AtkHidClient(fake).setR1ActiveProfile(2), 2);
-  const selection = transport.sent.find(({ data }) => data[0] === 0x0f)?.data;
-  assert.ok(selection);
-  assert.deepEqual([...selection!.subarray(0, 7)], [0x0f, 0, 0, 0, 1, 1, 0]);
-  assert.equal(sumFrame(8, selection!), 0x55);
+    assert.equal(await new AtkHidClient(fake).setR1ActiveProfile(2), 2);
+    const selection = transport.sent.find(({ data }) => data[0] === 0x0f)?.data;
+    assert.ok(selection);
+    assert.deepEqual([...selection!.subarray(0, 7)], [0x0f, 0, 0, 0, 1, 1, 0]);
+    assert.equal(sumFrame(8, selection!), 0x55);
+  }
 });
 
 test("X1 Pro Max identity selects PAW3950 decoding on wired and 8K receiver transports", async () => {
