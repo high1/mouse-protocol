@@ -448,3 +448,16 @@ wired `0x06` pairing reply header differs). OpenMouse writes over USB use
 the same captured frames, and the wired hardware test passes in full
 (all applicable checks pass; wireless-link/telemetry/battery checks skip
 when wired, as designed).
+
+A read-only EEPROM probe (2026-12-16, over the `0x11d9` dongle) found the
+R1 stored-configuration layout transfers unchanged: command `0x0e` reports
+bank 0 (Config File 1), and the six button records at `0x0060`-`0x0077` are
+the HUB defaults — left/right/middle/back/forward clicks plus DPI cycle
+(class `0x02`) on the sixth (DPI) button, all checksum-valid. Records past
+the six physical buttons (`0x0078` DPI up/down, `0x0080` report-rate
+control, `0x0084` lighting control, `0x0088` firepower) are not exposed.
+Button assignment writes and bank switching reuse the R1 paths with
+readback; keyboard/multimedia/combination (Flame Key) actions beyond the
+shared action catalog, and macro slots, are not yet enabled: a sampled
+scan found no macro data onboard (`0x00e8`-`0x2000` erased, beyond that
+zero-filled), so macro support waits for a HUB-created macro capture.
