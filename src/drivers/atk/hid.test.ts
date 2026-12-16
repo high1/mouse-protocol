@@ -365,6 +365,24 @@ test("A9 Air dongle pairing sends the captured wildcard request", async () => {
   assert.equal(sumFrame(8, request!), 0x55);
 });
 
+test("an unpaired A9 Air dongle reports receiver-only status for pairing", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  const transport = fake as unknown as FakeAtkDevice;
+  transport.identifyFailures = 99;
+  transport.replies = [
+    reply(0x03, 0, [0, 0, 0, 0]), // no mouse on the link
+    reply(0x06, 0, [0, 0]), // pairing window idle
+  ];
+
+  const status = await new AtkHidClient(fake).readStatus();
+  assert.equal(status.ui?.settingsReady, false);
+  assert.equal(status.name, "ATK Wireless mouse 8k dongle-L");
+  assert.equal(status.atkReceiver?.online, false);
+  assert.equal(status.atkReceiver?.pairingStatus, 0);
+  assert.equal((fake as unknown as FakeAtkDevice).sent.some(({ data }) => data[0] === 0x08), false,
+    "no mouse EEPROM reads are attempted");
+});
+
 test("a fresh A9 Air dongle with no paired mouse can still open a pairing window", async () => {
   const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
   const transport = fake as unknown as FakeAtkDevice;

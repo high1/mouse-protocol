@@ -364,6 +364,37 @@ export class AtkHidClient {
   async readStatus(live = false): Promise<MouseStatus> {
     await this.open();
     await this.identify();
+    // A fresh receiver has no paired mouse to answer the EEPROM reads. The
+    // dongle still answers its own telemetry, so expose a receiver-only
+    // status that lets the app reach the pairing control.
+    if (this.device.vendorId === VENDOR_ID.atk && this.device.productId === ATK_8K_DONGLE_L_PID
+      && this.supportsReceiverTelemetry() && this.cidMid === null) {
+      try {
+        const receiver = await this.readR1ReceiverInfo();
+        return this.lastStatus = {
+          brand: "ATK",
+          name: this.displayName(),
+          ui: { family: "atk", settingsReady: false },
+          batteryPercent: null,
+          batteryState: "Unknown",
+          dpi: 0,
+          pollingRateHz: 0,
+          activeProfile: null,
+          atkReceiver: receiver,
+          connectionType: "Wireless",
+          connectionDetail: "Receiver",
+          sleepTimeout: null,
+          performanceMode: undefined,
+          longRangeMode: undefined,
+          angleSnapping: null,
+          angleTuning: null,
+          liftOffDistance: null,
+          firmware: [],
+        } as MouseStatus;
+      } catch {
+        // No telemetry yet — fall through to the normal read and its error.
+      }
+    }
     const battery = await this.readBattery();
     const system = await this.read(REGISTER.system, SYSTEM_LENGTH);
     const stageCount = this.stageCount(system);
@@ -1051,7 +1082,7 @@ export class AtkHidClient {
     // so identity must not gate pairing. The USB id and config collection
     // identify the receiver on their own.
     const a9Dongle = this.device.vendorId === VENDOR_ID.atk
-      && this.device.productId === ATK_A9_AIR_RECEIVER_PID
+      && this.device.productId === ATK_8K_DONGLE_L_PID
       && this.supportsReceiverTelemetry();
     const r1Dongle = this.device.vendorId === VENDOR_ID.vgn
       && this.device.productId === VXE_R1_COMPX_RECEIVER_PID;
