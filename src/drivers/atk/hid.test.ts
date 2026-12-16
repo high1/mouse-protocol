@@ -1242,6 +1242,12 @@ test("A9 Air identity over the 11d9 dongle reports sensor extras and receiver te
     reply(0x08, 0x0000, [0x10, 0x45, 0x02, 0x53, 0x00, 0x55, 0x00, 0x55, 0x00, 0x55]),
     reply(0x17, 0, [0x00]), // long-range read: off
     reply(0x08, 0x00bd, [0x00, 0x55, 0x00, 0x55]),
+    // Stored configuration, byte-identical to the hardware probe: bank 1,
+    // six defaults with DPI cycle on the sixth button.
+    reply(0x0e, 0, [0x00]),
+    reply(0x08, 0x0060, [...button(1, 1), ...button(1, 2)]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+    reply(0x08, 0x0070, [...button(1, 16), ...button(2, 1)]),
     reply(0x03, 0, [0x01, 0xaa, 0xbb, 0xcc]), // receiver online, RF id CCBBAA
     reply(0x06, 0, [0x00, 0x00]), // pairing status idle
   ];
@@ -1265,6 +1271,19 @@ test("A9 Air identity over the 11d9 dongle reports sensor extras and receiver te
   assert.deepEqual(status.liftOffScale, {
     value: 4, min: 1, max: 11, millimetres: 1, minMillimetres: 0.7, maxMillimetres: 1.7,
   });
+  assert.equal(status.activeProfile, 1);
+  assert.equal(status.atkProfileCount, 4);
+  assert.deepEqual(
+    status.atkButtonMappings?.map(({ id, name, action, checksumValid }) => ({ id, name, action, checksumValid })),
+    [
+      { id: "left", name: "Left button", action: "Left click", checksumValid: true },
+      { id: "right", name: "Right button", action: "Right click", checksumValid: true },
+      { id: "middle", name: "Middle button", action: "Middle click", checksumValid: true },
+      { id: "back", name: "Back button", action: "Back", checksumValid: true },
+      { id: "forward", name: "Forward button", action: "Forward", checksumValid: true },
+      { id: "bottom", name: "DPI button", action: "DPI cycle", checksumValid: true },
+    ],
+  );
   assert.deepEqual(client.getDebounceOptions(), [0, 1, 2, 4, 8, 15, 20]);
   assert.deepEqual(client.getSleepOptions(), [30, 60, 120, 180, 300, 1200, 1500, 1800]);
 });
@@ -1285,6 +1304,10 @@ test("A9 Air wired (0x120a) publishes the same supported status over ff02", asyn
     reply(0x08, 0x0000, [0x10, 0x45, 0x03, 0x52, 0x02, 0x53, 0x00, 0x55, 0x00, 0x55]),
     reply(0x17, 0, [0x00]), // long-range read: off
     reply(0x08, 0x00bd, [0x00, 0x55, 0x00, 0x55]),
+    reply(0x0e, 0, [0x00]),
+    reply(0x08, 0x0060, [...button(1, 1), ...button(1, 2)]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+    reply(0x08, 0x0070, [...button(1, 16), ...button(2, 1)]),
   ];
   const client = new AtkHidClient(fake);
 
@@ -1303,6 +1326,9 @@ test("A9 Air wired (0x120a) publishes the same supported status over ff02", asyn
   assert.deepEqual(status.liftOffScale, {
     value: 1, min: 1, max: 11, millimetres: 0.7, minMillimetres: 0.7, maxMillimetres: 1.7,
   });
+  assert.equal(status.activeProfile, 1);
+  assert.equal(status.atkButtonMappings?.length, 6);
+  assert.equal(status.atkButtonMappings?.[5]?.action, "DPI cycle");
 });
 
 test("A9 Air wired stage count edits over the generic system-row path", async () => {
@@ -1318,6 +1344,37 @@ test("A9 Air wired stage count edits over the generic system-row path", async ()
 
   assert.equal(await new AtkHidClient(fake).setDpiStageCount(2), 2);
   assert.deepEqual(Array.from(wrote(fake).subarray(5, 15)).slice(2, 4), [0x02, 0x53]);
+});
+
+test("A9 Air writes one button record at the R1 address and preserves its neighbour", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x15]),
+    reply(0x08, 0x0060, [...button(1, 1), ...button(1, 2)]),
+    reply(0x08, 0x0060, [...button(1, 1), ...button(2, 1)]),
+  ];
+
+  const assignment = await new AtkHidClient(fake).setR1ButtonAssignment(1, "dpi-cycle");
+  assert.equal(assignment.label, "DPI cycle");
+  const write = wrote(fake);
+  assert.deepEqual([write[2], write[3], write[4]], [0x00, 0x60, 0x08]);
+  assert.deepEqual(
+    Array.from(write.subarray(5, 13)),
+    [...button(1, 1), ...button(2, 1)],
+  );
+});
+
+test("A9 Air switches configuration banks with readback", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  const transport = fake as unknown as FakeAtkDevice;
+  transport.ignoredCommands.add(0x0f);
+  transport.replies = [reply(0x10, 0, [0x01, 0x15]), reply(0x0e, 0, [1])];
+
+  assert.equal(await new AtkHidClient(fake).setR1ActiveProfile(2), 2);
+  const selection = transport.sent.find(({ data }) => data[0] === 0x0f)?.data;
+  assert.ok(selection);
+  assert.deepEqual([...selection!.subarray(0, 7)], [0x0f, 0, 0, 0, 1, 1, 0]);
+  assert.equal(sumFrame(8, selection!), 0x55);
 });
 
 test("X1 Pro Max identity selects PAW3950 decoding on wired and 8K receiver transports", async () => {

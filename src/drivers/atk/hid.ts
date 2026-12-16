@@ -399,7 +399,7 @@ export class AtkHidClient {
     const r1Extras = this.usesR1ProMaxUiTransport()
       ? await this.readR1Extras(stageCount)
       : null;
-    const stored = this.usesR1ProMaxUiTransport() || this.usesR1CompxReceiver()
+    const stored = this.usesR1ProMaxUiTransport() || this.usesR1CompxReceiver() || this.isA9Air()
       ? await this.readR1StoredConfiguration().catch(() => null)
       : null;
     const a9PerformanceMode = this.isA9PlusNearlink()
@@ -502,14 +502,19 @@ export class AtkHidClient {
     };
   }
 
-  /** Read the active R1 profile and its six button records without changing either. */
+  /**
+   * Read the active profile and its six button records without changing either.
+   * The A9 Air shares the R1 layout: its defaults read back at 0x0060-0x0077
+   * as left/right/middle/back/forward clicks plus DPI cycle on the sixth
+   * button (hardware-verified 2026-12-16, docs/atk-testing.md).
+   */
   async readR1StoredConfiguration(): Promise<{
     activeProfile: number;
     buttons: NonNullable<MouseStatus["atkButtonMappings"]>;
   }> {
     await this.identify();
-    if (!this.usesR1ProMaxUiTransport() && !this.usesR1CompxReceiver()) {
-      throw new Error("Stored R1 configuration inspection is not available on this connection.");
+    if (!this.usesR1ProMaxUiTransport() && !this.usesR1CompxReceiver() && !this.isA9Air()) {
+      throw new Error("Stored configuration inspection is not available on this connection.");
     }
     const activeProfile = await this.readR1CurrentProfile();
 
@@ -524,7 +529,8 @@ export class AtkHidClient {
         if (!assignment) throw new Error(`The ${button.label.toLowerCase()} assignment is truncated.`);
         buttons.push({
           id: button.id,
-          name: button.label,
+          // The shared sixth slot is the A9 Air's DPI button, not a bottom button.
+          name: this.isA9Air() && button.id === "bottom" ? "DPI button" : button.label,
           address: button.address,
           keyClass: assignment.keyClass,
           value1: assignment.value1,
@@ -539,14 +545,15 @@ export class AtkHidClient {
   }
 
   /**
-   * Replace one four-byte R1 button record while preserving its paired
+   * Replace one four-byte button record while preserving its paired
    * neighbour. The verified 0xf58e receiver and wired SE+ transport share the
-   * same EEPROM layout used by ATK HUB.
+   * same EEPROM layout used by ATK HUB; the A9 Air reads back the same
+   * defaults at the same addresses.
    */
   async setR1ButtonAssignment(index: number, actionId: string): Promise<AtkButtonAssignment> {
     await this.identify();
-    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport()) {
-      throw new Error("R1 button assignment writes are not available on this connection.");
+    if (!this.usesR1CompxReceiver() && !this.usesVerifiedR1WiredTransport() && !this.isA9Air()) {
+      throw new Error("Button assignment writes are not available on this connection.");
     }
     const button = ATK_R1_BUTTONS[index];
     if (!button) throw new Error("The selected button is invalid.");
@@ -964,14 +971,14 @@ export class AtkHidClient {
     this.lastStatus = null;
   }
 
-  /** Select one of the four verified R1 banks and require readback. */
+  /** Select one of the four configuration banks and require readback. */
   async setR1ActiveProfile(profile: number): Promise<number> {
     await this.identify();
 
     const receiver = this.usesVerifiedR1ProMaxReceiverTransport();
     const receiverEcho = this.usesR1CompxReceiver() || receiver;
-    if (!this.usesVerifiedR1WiredTransport() && !receiverEcho) {
-      throw new Error("R1 profile switching is not available on this connection.");
+    if (!this.usesVerifiedR1WiredTransport() && !receiverEcho && !this.isA9Air()) {
+      throw new Error("Profile switching is not available on this connection.");
     }
 
     if (!Number.isInteger(profile) || profile < 1 || profile > ATK_R1_PROFILE_COUNT) {
