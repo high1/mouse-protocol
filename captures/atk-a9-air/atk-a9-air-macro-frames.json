@@ -1,0 +1,559 @@
+[
+  {
+    "t": 16870,
+    "mark": "Back: Shift + Q (Special → Flame Key, 3 ms interval, count 1 / single-or-multiple)"
+  },
+  {
+    "t": 103971,
+    "mark": "Special → Flame Key, 3 ms interval, Single/multiple trigger: 2times"
+  },
+  {
+    "t": 105393,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 04 03 02 4c 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 139396,
+    "mark": "Back: Shift + Q (Special → Flame Key, 3 ms interval, single-or-multiple: 2 times)"
+  },
+  {
+    "t": 146689,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 60 0a 04 80 02 00 81 14 00 40 02 00 7e"
+  },
+  {
+    "t": 146693,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 6a 0a 41 14 00 a3 00 00 00 00 00 00 d9"
+  },
+  {
+    "t": 146698,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 05 00 00 50 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 292265,
+    "mark": "Back: Shift + Q (Combination Key - Save and Set)"
+  },
+  {
+    "t": 298637,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 60 0a 04 80 02 00 81 14 00 40 02 00 7e"
+  },
+  {
+    "t": 298642,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 6a 0a 41 14 00 a3 00 00 00 00 00 00 d9"
+  },
+  {
+    "t": 298647,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 05 00 00 50 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 348737,
+    "mark": "Special → Flame Key, 10 ms interval, single-or-multiple: 2 times - Save and Set"
+  },
+  {
+    "t": 359240,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 04 0a 02 45 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 631929,
+    "mark": "Special → Flame Key, 10 ms interval, single-or-multiple: 3 - Shift + Q - Save and Set"
+  },
+  {
+    "t": 635336,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 60 0a 04 80 02 00 81 14 00 40 02 00 7e"
+  },
+  {
+    "t": 635341,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 6a 0a 41 14 00 a3 00 00 00 00 00 00 d9"
+  },
+  {
+    "t": 635344,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 05 00 00 50 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 699439,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 04 03 03 4b 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 700793,
+    "mark": "Special → Flame Key, 3 ms interval, single-or-multiple: 3 times (max) - Save and Set"
+  },
+  {
+    "t": 978712,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 60 0a 04 80 02 00 81 14 00 40 02 00 7e"
+  },
+  {
+    "t": 978717,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 6a 0a 41 14 00 a3 00 00 00 00 00 00 d9"
+  },
+  {
+    "t": 978720,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 05 00 00 50 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 987719,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 04 03 00 4e 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 998010,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 60 0a 04 80 02 00 81 14 00 40 02 00 7e"
+  },
+  {
+    "t": 998015,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 01 6a 0a 41 14 00 a3 00 00 00 00 00 00 d9"
+  },
+  {
+    "t": 998017,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 05 00 00 50 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 1282381,
+    "mark": "Macro: Create OM TEST"
+  },
+  {
+    "t": 1370190,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 00 0a 08 02 02 02 02 02 02 02 02 ff 22"
+  },
+  {
+    "t": 1370192,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 0a 0a ff ff ff ff ff ff ff ff ff ff 39"
+  },
+  {
+    "t": 1370194,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 14 0a ff ff ff ff ff ff ff ff ff ff 2f"
+  },
+  {
+    "t": 1370196,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 1e 0a ff 04 81 14 00 00 64 41 14 00 ca"
+  },
+  {
+    "t": 1370202,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 28 0a 00 64 81 08 00 00 64 41 08 00 77"
+  },
+  {
+    "t": 1370204,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 32 0a 00 64 05 00 00 00 00 00 00 00 9e"
+  },
+  {
+    "t": 1403875,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 00 0a 08 02 02 02 02 02 02 02 02 ff 22"
+  },
+  {
+    "t": 1403881,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 0a 0a ff ff ff ff ff ff ff ff ff ff 39"
+  },
+  {
+    "t": 1403883,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 14 0a ff ff ff ff ff ff ff ff ff ff 2f"
+  },
+  {
+    "t": 1403885,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 1e 0a ff 04 81 14 00 00 64 41 14 00 ca"
+  },
+  {
+    "t": 1403887,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 28 0a 00 64 81 08 00 00 64 41 08 00 77"
+  },
+  {
+    "t": 1403889,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 32 0a 00 64 05 00 00 00 00 00 00 00 9e"
+  },
+  {
+    "t": 1403891,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 06 00 fe 51 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 1418430,
+    "mark": "Back: OM TEST"
+  },
+  {
+    "t": 1618250,
+    "mark": "Macro start: Loop Until This Key Pressed save"
+  },
+  {
+    "t": 1622132,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 00 0a 08 02 02 02 02 02 02 02 02 ff 22"
+  },
+  {
+    "t": 1622136,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 0a 0a ff ff ff ff ff ff ff ff ff ff 39"
+  },
+  {
+    "t": 1622140,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 14 0a ff ff ff ff ff ff ff ff ff ff 2f"
+  },
+  {
+    "t": 1622142,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 1e 0a ff 04 81 14 00 00 64 41 14 00 ca"
+  },
+  {
+    "t": 1622145,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 28 0a 00 64 81 08 00 00 64 41 08 00 77"
+  },
+  {
+    "t": 1622148,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 32 0a 00 64 05 00 00 00 00 00 00 00 9e"
+  },
+  {
+    "t": 1659310,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 00 0a 08 02 02 02 02 02 02 02 02 ff 22"
+  },
+  {
+    "t": 1659316,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 0a 0a ff ff ff ff ff ff ff ff ff ff 39"
+  },
+  {
+    "t": 1659318,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 14 0a ff ff ff ff ff ff ff ff ff ff 2f"
+  },
+  {
+    "t": 1659320,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 1e 0a ff 04 81 14 00 00 64 41 14 00 ca"
+  },
+  {
+    "t": 1659322,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 28 0a 00 64 81 08 00 00 64 41 08 00 77"
+  },
+  {
+    "t": 1659324,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 32 0a 00 64 05 00 00 00 00 00 00 00 9e"
+  },
+  {
+    "t": 1659326,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 06 00 fd 52 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 1691513,
+    "mark": "Back: OM TEST - save"
+  },
+  {
+    "t": 1776167,
+    "mark": "Macro start: OM TEST Loop Until Any Key Pressed"
+  },
+  {
+    "t": 1789659,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 00 0a 08 02 02 02 02 02 02 02 02 ff 22"
+  },
+  {
+    "t": 1789661,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 0a 0a ff ff ff ff ff ff ff ff ff ff 39"
+  },
+  {
+    "t": 1789664,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 14 0a ff ff ff ff ff ff ff ff ff ff 2f"
+  },
+  {
+    "t": 1789667,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 1e 0a ff 04 81 14 00 00 64 41 14 00 ca"
+  },
+  {
+    "t": 1789670,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 28 0a 00 64 81 08 00 00 64 41 08 00 77"
+  },
+  {
+    "t": 1789674,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 32 0a 00 64 05 00 00 00 00 00 00 00 9e"
+  },
+  {
+    "t": 1799862,
+    "mark": "Back: OM TEST"
+  },
+  {
+    "t": 1809168,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 00 0a 08 02 02 02 02 02 02 02 02 ff 22"
+  },
+  {
+    "t": 1809171,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 0a 0a ff ff ff ff ff ff ff ff ff ff 39"
+  },
+  {
+    "t": 1809174,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 14 0a ff ff ff ff ff ff ff ff ff ff 2f"
+  },
+  {
+    "t": 1809176,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 1e 0a ff 04 81 14 00 00 64 41 14 00 ca"
+  },
+  {
+    "t": 1809178,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 28 0a 00 64 81 08 00 00 64 41 08 00 77"
+  },
+  {
+    "t": 1809180,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 32 0a 00 64 05 00 00 00 00 00 00 00 9e"
+  },
+  {
+    "t": 1809182,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 06 00 ff 50 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 1924460,
+    "mark": "Macro start: OM TEST Loop 3 times"
+  },
+  {
+    "t": 1926801,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 00 0a 08 02 02 02 02 02 02 02 02 ff 22"
+  },
+  {
+    "t": 1926803,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 0a 0a ff ff ff ff ff ff ff ff ff ff 39"
+  },
+  {
+    "t": 1926805,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 14 0a ff ff ff ff ff ff ff ff ff ff 2f"
+  },
+  {
+    "t": 1926810,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 1e 0a ff 04 81 14 00 00 64 41 14 00 ca"
+  },
+  {
+    "t": 1926813,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 28 0a 00 64 81 08 00 00 64 41 08 00 77"
+  },
+  {
+    "t": 1926815,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 32 0a 00 64 05 00 00 00 00 00 00 00 9e"
+  },
+  {
+    "t": 1937224,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 00 0a 08 02 02 02 02 02 02 02 02 ff 22"
+  },
+  {
+    "t": 1937227,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 0a 0a ff ff ff ff ff ff ff ff ff ff 39"
+  },
+  {
+    "t": 1937229,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 14 0a ff ff ff ff ff ff ff ff ff ff 2f"
+  },
+  {
+    "t": 1937232,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 1e 0a ff 04 81 14 00 00 64 41 14 00 ca"
+  },
+  {
+    "t": 1937233,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 28 0a 00 64 81 08 00 00 64 41 08 00 77"
+  },
+  {
+    "t": 1937235,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 03 32 0a 00 64 05 00 00 00 00 00 00 00 9e"
+  },
+  {
+    "t": 1937238,
+    "dir": "OUT",
+    "pid": "0x11d9",
+    "reportId": 8,
+    "data": "07 00 00 6c 04 06 00 03 4c 00 00 00 00 00 00 81"
+  },
+  {
+    "t": 1939288,
+    "mark": "Back: OM TEST"
+  }
+]

@@ -475,7 +475,16 @@ this firmware — count and continuous saves in HUB itself produce no
 keystrokes — so it is vendor-broken and no writer or UI is shipped for it.
 Macros use the R1 slot format at `0x0300` byte-for-byte, with the start
 method in the bind record (`0xfe` hold-to-cycle, `0xfd` loop-until-this-key,
-`0xff` loop-until-any-key, or a loop count).
+`0xff` loop-until-any-key, or a loop count). The macro capture
+(`atk-a9-air-macro-frames.json`) confirms the slot format byte-for-byte
+against the R1 packer (fixed header, count at offset 31, five-byte events
+with big-endian delays, trailing checksum; the macro name is not stored
+on the device). All four start methods were exercised in HUB:
+hold-to-cycle binds `0xfe` and repeats while held, loop-until-this-key
+binds `0xfd` and stops on a second press, loop-until-any-key binds `0xff`
+and stops on any other key, and loop-times binds the count itself
+(`0x03` for three passes); the macro slot bytes do not change between
+methods. Macro reads/writes reuse the R1 paths gated to this identity.
 
 Receiver pairing (`captures/atk-a9-air/atk-a9-air-frames-pairing.json`):
 ATK HUB's Pair Now action sends the same command `0x05` as the R1 SE+, but
