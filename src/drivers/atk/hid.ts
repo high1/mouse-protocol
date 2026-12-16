@@ -48,7 +48,7 @@ import {
   atkPackAtkR1MacroTable,
   atkPackButtonAssignment,
   atkUnpackAtkR1MacroActions,
-  atkPackSensorMode,
+  atkPackSensorModeInto,
   atkPackAntiMistouch,
   atkPackVxeR1LiveSetting,
   atkPackVxeR1PollingSetting,
@@ -90,6 +90,10 @@ const VXE_R1_COMPX_MOUSE_PID = 0xf58f;
 // ATK HUB's generic "NK Mouse Dongle". Its product string changed from
 // "Nearlink Mouse Dongle" to "NK mouse NANO dongle" with a receiver update.
 const NEARLINK_RECEIVER_PID = 0x10c9;
+// "Wireless mouse 8k dongle-L" for the A9 Air (and F1 Ultimate 2.0): the same
+// 16-byte WE frames on 0xff02:0x02 as the R1 telemetry transport, but a
+// generic settings map.
+const ATK_8K_DONGLE_L_PID = 0x11d9;
 const R1_SETTINGS_LENGTH = 4;
 
 // Byte addresses in the mouse's configuration EEPROM.
@@ -254,6 +258,7 @@ export class AtkHidClient {
    */
   isWireless(): boolean {
     return this.device.productId === VXE_R1_RECEIVER_PID
+      || (this.device.vendorId === VENDOR_ID.atk && this.device.productId === ATK_8K_DONGLE_L_PID)
       || (this.device.vendorId === VENDOR_ID.vgn
         && (this.device.productId === VXE_R1_PRO_MAX_RECEIVER_PID
           || this.device.productId === VXE_R1_COMPX_RECEIVER_PID))
@@ -293,9 +298,17 @@ export class AtkHidClient {
     return this.isR1() || this.isA9PlusNearlink();
   }
 
-  /** ATK HUB's wired-R1 debounce and sleep lists, and straight-line correction at advanced offset 6. */
+  /** ATK A9 Air (CID 1, MID 21): PAW3950Ultra on the 0x11d9 8K dongle. */
+  private isA9Air(): boolean {
+    return this.product === ATK_PRODUCTS["1,21"];
+  }
+
+  /**
+   * HUB wired-R1 debounce/sleep lists; straight-line at advanced offset 6.
+   * The A9 Air joins (captured lists); the F1 Ultimate 2.0 stays contiguous.
+   */
   private sharesR1Settings(): boolean {
-    return this.isX1ProMax() || this.isA9PlusNearlink();
+    return this.isX1ProMax() || this.isA9PlusNearlink() || this.isA9Air();
   }
 
   getSleepOptions(): readonly number[] {
@@ -303,7 +316,7 @@ export class AtkHidClient {
   }
 
   getDebounceMaxMs(): number {
-    return this.isR1() || this.sharesR1Settings() || this.isF1Ultimate() ? R1_DEBOUNCE_MAX_MS : DEBOUNCE_MAX_MS;
+    return this.isR1() || this.sharesR1Settings() || this.supportsSensorExtras() ? R1_DEBOUNCE_MAX_MS : DEBOUNCE_MAX_MS;
   }
 
   getDebounceOptions(): readonly number[] {
@@ -374,8 +387,13 @@ export class AtkHidClient {
     const firmware = await this.readFirmware();
     const liftOffDistance = await this.read(REGISTER.liftOffDistance, 2);
     const advanced = await this.read(REGISTER.advanced, ADVANCED_LENGTH);
-    const f1Extras = this.isF1Ultimate()
+    const f1Extras = this.supportsSensorExtras()
       ? await this.readF1Extras().catch(() => null)
+      : null;
+    // A9 Air long-range state over the same 0x17 read the R1 path uses;
+    // an unreadable reply leaves the field unset so the card stays hidden.
+    const a9LongRangeMode = this.isA9Air()
+      ? await this.readLongRangeMode().catch(() => null)
       : null;
     const angle = await this.read(REGISTER.angle, ANGLE_LENGTH).catch(() => null);
     const r1Extras = this.usesR1ProMaxUiTransport()
@@ -387,7 +405,7 @@ export class AtkHidClient {
     const a9PerformanceMode = this.isA9PlusNearlink()
       ? await this.readPerformanceMode()
       : undefined;
-    const receiver = this.usesR1LiveSettings()
+    const receiver = this.supportsReceiverTelemetry()
       ? await this.readR1ReceiverInfo().catch(() => null)
       : null;
     const angleTuning = angle ? weUnpackScalarPair(angle[0], angle[1]) : null;
@@ -395,6 +413,19 @@ export class AtkHidClient {
     const sensor = this.sensorKey();
     const sensorProfile = sensor ? ATK_SENSORS[sensor] : null;
     const readOnly = this.refusesR1EepromWrites() && !this.usesVerifiedR1ProMaxReceiverTransport();
+    // Editor transports mirror setDpiStageCount's gate (see there).
+    const stageEditor = (
+      this.usesR1ProMaxUiTransport() || this.usesR1CompxReceiver()
+      || this.isA9Air()
+    )
+      ? {
+          maxStages: R1_MAX_DPI_STAGES,
+          countEditable: true,
+          minDpi: sensorProfile?.minDpi ?? DPI_MIN,
+          maxDpi: sensorProfile?.maxDpi ?? DPI_MAX,
+          stepDpi: 50,
+        }
+      : undefined;
     return this.lastStatus = {
       brand: this.deviceBrand(),
       name: this.displayName(),
@@ -412,18 +443,13 @@ export class AtkHidClient {
           : undefined,
         // Vendor catalog: models flagged noSensorAngle have no angle control.
         hideAngleSnapping: this.features().noSensorAngle === true ? true : undefined,
-        // Only the transports whose stage writes are accepted get an editor:
-        // the others reject `setDpiStageValue` outright, so offering a stage
-        // list there would promise an edit the connection refuses.
-        dpiStageEditor: this.usesR1ProMaxUiTransport() || this.usesR1CompxReceiver() ? {
-          maxStages: R1_MAX_DPI_STAGES,
-          // The gate above is the same set of transports `setDpiStageCount`
-          // accepts, so a listed editor is always editable.
-          countEditable: true,
-          minDpi: sensorProfile?.minDpi ?? DPI_MIN,
-          maxDpi: sensorProfile?.maxDpi ?? DPI_MAX,
-          stepDpi: 50,
-        } : undefined,
+        // Only transports that accept stage writes get an editor; otherwise a
+        // stage list would promise an edit the connection refuses to make.
+        dpiStageEditor: stageEditor,
+        // The A9 Air stage table (over its dongle) is the only DPI
+        // representation HUB edits there, so the Single view and its
+        // custom-value box have nothing to offer on that transport.
+        hideSingleDpi: stageEditor && this.isA9Air() ? true : undefined,
         // Vendor catalog: noDpiRGB models have no DPI-indicator LED control.
         dpiLighting: r1Extras && this.features().noDpiRGB !== true ? {
           modes: [0, 1, 2],
@@ -458,14 +484,14 @@ export class AtkHidClient {
       rippleControl: advanced[8] === 1,
       // ATK HUB offers no performance-mode switch for the R1 Pro.
       performanceMode: this.isR1Pro() ? undefined : r1Extras?.performanceMode ?? a9PerformanceMode,
-      longRangeMode: r1Extras?.longRangeMode,
+      longRangeMode: r1Extras?.longRangeMode ?? a9LongRangeMode ?? undefined,
       atkSensorMode: f1Extras?.sensorMode ?? null,
       atkAntiMistouchMs: f1Extras?.antiMistouchMs ?? null,
       atkDongleLight: this.dongleLightCache,
       dpiLedMode: r1Extras?.dpiLedMode,
       dpiLedBrightness: r1Extras?.dpiLedBrightness,
       dpiLedSpeed: r1Extras?.dpiLedSpeed,
-      angleSnapping: this.isR1() || this.sharesR1Settings() || this.isF1Ultimate()
+      angleSnapping: this.isR1() || this.sharesR1Settings() || this.supportsSensorExtras()
         ? advanced[6] === 1
         : angleSnapping === null ? null : angleSnapping === 1,
       angleTuning: angleTuning === null ? null : this.decodeAngle(angleTuning),
@@ -984,8 +1010,8 @@ export class AtkHidClient {
   /** Read receiver online/RF identity and pairing countdown; this never starts pairing. */
   async readR1ReceiverInfo(): Promise<NonNullable<MouseStatus["atkReceiver"]>> {
     await this.identify();
-    if (!this.isR1() || !this.usesR1LiveSettings()) {
-      throw new Error("R1 receiver telemetry is available only through the receiver transport.");
+    if (!this.supportsReceiverTelemetry()) {
+      throw new Error("Receiver telemetry is available only through a verified receiver transport.");
     }
     const onlineReply = await this.exchange(
       weBuildCmdPayload(ATK_COMPX_COMMAND.getWirelessMouseOnline),
@@ -1129,8 +1155,9 @@ export class AtkHidClient {
       !this.usesVerifiedR1WiredTransport()
       && !this.usesVerifiedR1ProMaxReceiverTransport()
       && !this.usesR1CompxReceiver()
+      && !this.isA9Air()
     ) {
-      throw new Error("R1 DPI stage count editing is not available on this connection.");
+      throw new Error("DPI stage count editing is not available on this connection.");
     }
     if (!Number.isInteger(count) || count < 1 || count > R1_MAX_DPI_STAGES) {
       throw new Error(`DPI stage count must be between 1 and ${R1_MAX_DPI_STAGES}.`);
@@ -1362,7 +1389,10 @@ export class AtkHidClient {
     }
 
     const receiver = this.usesVerifiedR1ProMaxReceiverTransport();
-    if (!this.usesVerifiedR1WiredTransport() && !receiver) {
+    // The A9 Air 8K dongle sends the same 0x16 set frame (captured from HUB)
+    // over the generic send-only transport; confirmation is the 0x17
+    // readback below, as on the wired R1 path.
+    if (!this.usesVerifiedR1WiredTransport() && !receiver && !this.isA9Air()) {
       throw new Error("Long-range mode is not available on this connection.");
     }
 
@@ -1399,6 +1429,11 @@ export class AtkHidClient {
     return this.product === ATK_PRODUCTS["1,8"];
   }
 
+  /** F1 Ultimate 2.0 and A9 Air: same sensor-mode/anti-mistouch/dongle-light rows. */
+  private supportsSensorExtras(): boolean {
+    return this.isF1Ultimate() || this.isA9Air();
+  }
+
   /**
    * Sensor mode (@0x00b5) and anti-mistouch (system row bytes 6-7), read
    * independently so one unreadable row never hides the other.
@@ -1420,14 +1455,23 @@ export class AtkHidClient {
     };
   }
 
-  /** Write one sensor mode and require readback; F1 Ultimate only. */
+  /**
+   * Write one sensor mode and require readback; F1 Ultimate / A9 Air only.
+   * The row is patched in place: bytes 0-3 carry other fields (bytes 2-3
+   * mirror the sleep units) that a template-built row would silently reset
+   * — ATK HUB preserves them the same way.
+   */
   async setAtkSensorMode(mode: number): Promise<number> {
     await this.identify();
-    if (!this.isF1Ultimate()) {
+    if (!this.supportsSensorExtras()) {
       throw new Error("Sensor modes are not available on this connection.");
     }
-    const row = atkPackSensorMode(mode);
-    if (!row) throw new Error("Sensor mode must be 0, 1, or 2.");
+    if (!Number.isInteger(mode) || mode < 0 || mode > 2) {
+      throw new Error("Sensor mode must be 0, 1, or 2.");
+    }
+    const current = await this.read(ATK_SENSOR_PERFORMANCE_REGISTER, 6);
+    const row = atkPackSensorModeInto(current, mode);
+    if (!row) throw new Error("The mouse returned an unreadable sensor-mode row.");
     await this.write(ATK_SENSOR_PERFORMANCE_REGISTER, row);
     const confirmed = atkDecodeSensorMode(
       await this.read(ATK_SENSOR_PERFORMANCE_REGISTER, 6),
@@ -1441,11 +1485,11 @@ export class AtkHidClient {
 
   /**
    * Write the anti-mistouch window (0 = off) as one scalar pair inside the
-   * complete 10-byte system row; F1 Ultimate only.
+   * complete 10-byte system row; F1 Ultimate / A9 Air only.
    */
   async setAntiMistouchMs(milliseconds: number): Promise<number> {
     await this.identify();
-    if (!this.isF1Ultimate()) {
+    if (!this.supportsSensorExtras()) {
       throw new Error("Anti-mistouch is not available on this connection.");
     }
     const pair = atkPackAntiMistouch(milliseconds);
@@ -1468,11 +1512,14 @@ export class AtkHidClient {
   /**
    * Dongle LED effect (0 off, 1 polling, 2 battery, 3 low battery). No read
    * command is known, so confirmation stays optimistic and the last write is
-   * mirrored for the UI; F1 Ultimate receiver only.
+   * mirrored for the UI; F1 Ultimate / A9 Air receiver transports only.
    */
   async setDongleLight(mode: number): Promise<number> {
     await this.identify();
-    if (!this.isF1Ultimate()) {
+    // The effect drives the receiver's LED, so it exists only over a receiver
+    // transport — ATK HUB omits the section entirely when wired (captured on
+    // the F1 V3 Ultimate+ over both transports).
+    if (!this.supportsSensorExtras() || !this.isWireless()) {
       throw new Error("Dongle lighting is not available on this connection.");
     }
     const frame = atkBuildDongleLight(mode);
@@ -1648,7 +1695,7 @@ export class AtkHidClient {
       return confirmed;
     }
 
-    if (this.isR1() || this.sharesR1Settings() || this.isF1Ultimate()) {
+    if (this.isR1() || this.sharesR1Settings() || this.supportsSensorExtras()) {
       return await this.setAdvancedFlag(
         6,
         enabled,
@@ -1699,6 +1746,20 @@ export class AtkHidClient {
 
     if (confirmed !== units * SLEEP_STEP_SECONDS) {
       throw new Error(`The mouse kept a ${confirmed} second sleep timeout instead of ${seconds} seconds.`);
+    }
+    if (this.isA9Air()) {
+      // HUB mirrors sleep units into the sensor row (0x00b5 bytes 2-3,
+      // captured on the A9 Air). Best-effort: the advanced row above is
+      // confirmed and authoritative, so a failed mirror must not fail here.
+      try {
+        await this.inRowTransaction(async () => {
+          const row = Array.from(await this.read(ATK_SENSOR_PERFORMANCE_REGISTER, 6));
+          row.splice(2, 2, ...wePackScalarPair(units));
+          await this.write(ATK_SENSOR_PERFORMANCE_REGISTER, row);
+        });
+      } catch {
+        // Mirror is best-effort; see above.
+      }
     }
     this.patch({ sleepTimeout: confirmed });
     return confirmed;
@@ -1991,7 +2052,7 @@ export class AtkHidClient {
   }
 
   private stageCount(system: Uint8Array): number {
-    const max = this.isR1() ? R1_MAX_DPI_STAGES : MAX_DPI_STAGES;
+    const max = this.isR1() || this.isA9Air() ? R1_MAX_DPI_STAGES : MAX_DPI_STAGES;
     return Math.min(Math.max(system[2], 1), max);
   }
 
@@ -2224,6 +2285,27 @@ export class AtkHidClient {
     return this.isR1()
       && (this.device.productId === VXE_R1_RECEIVER_PID
         || (this.device.vendorId === VENDOR_ID.vgn && this.device.productId === VXE_R1_COMPX_RECEIVER_PID));
+  }
+
+  /**
+   * Receivers that answer the online / RF identity read. This is deliberately
+   * wider than `usesR1LiveSettings()`: the A9 Air 8K dongle shares the WE
+   * command framing but keeps the generic settings map, so it must not take
+   * R1 paths.
+   */
+  private supportsReceiverTelemetry(): boolean {
+    // R1 live-settings receivers: keep the existing R1-only gate.
+    if (this.isR1() && this.usesR1LiveSettings()) return true;
+    // 0x11d9 8K dongle-L: receiver telemetry/pairing is a receiver operation,
+    // so gate on the dongle transport (not on A9 Air identity) to keep pairing
+    // working on an unpaired dongle.
+    if (this.device.vendorId !== VENDOR_ID.atk || this.device.productId !== ATK_8K_DONGLE_L_PID) {
+      return false;
+    }
+    const hasWeCollection = (collection: HIDCollectionInfo): boolean =>
+      (collection.usagePage === 0xff02 && collection.usage === 0x0002)
+      || collection.children.some(hasWeCollection);
+    return this.device.collections.some(hasWeCollection);
   }
 
   /**

@@ -82,6 +82,11 @@ export const ATK_PRODUCTS: Record<string, AtkProduct> = {
   "1,8": { brand: "ATK", model: "F1 Ultimate 2.0", sensor: "PAW3950Ultra", verified: true },
   "1,31": { brand: "ATK", model: "A9 Mini +", sensor: "PAW3955Master", verified: false },
   "1,52": { brand: "ATK", model: "A9 Mini +", sensor: "PAW3955Master", verified: true },
+  // Verified over the 0x11d9 8K dongle and wired 0x120a in ATK HUB (mouse FW 3.03).
+  // CID/MID 1,21 is shared with the PHANTOM ULTIMATE (PAW3955Master) in the
+  // catalog. The PHANTOM is an ff05 device handled by the BITMOUSE driver, so it
+  // does not reach this ff02 driver.
+  "1,21": { brand: "ATK", model: "A9 Air", sensor: "PAW3950Ultra", verified: true },
   "2,11": { brand: "VXE", model: "R1", sensor: "PAW3395", family: "r1", verified: false },
   "2,12": { brand: "VXE", model: "R1", sensor: "PAW3395", family: "r1", verified: true },
   "2,27": { brand: "VXE", model: "R1 Pro Max", sensor: "PAW3395", family: "r1", verified: true },

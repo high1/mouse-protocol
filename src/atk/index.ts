@@ -1059,6 +1059,11 @@ export function atkParseCompxFirmware(data: Uint8Array): AtkCompxFirmwareInfo {
 // WebHID sendReport hook. Every frame below was observed on the wire and the
 // matching user-visible behavior confirmed by hand; see
 // captures/atk-f1-ultimate/ in the integration workspace (not committed).
+//
+// The same row layout was confirmed on the ATK A9 Air (CID/MID 1,21) over
+// its 0x11d9 8K dongle (mouse FW 3.03, receiver FW 3.01): HUB writes
+// [01 54] [sleep units] [mode] at 0x00b5 and mirrors sleep into bytes 2-3.
+// See captures/atk-a9-air/.
 
 /** Sensor sampling-rate modes: 0 Basic, 1 Shard, 2 Shard MAX. */
 
@@ -1066,25 +1071,55 @@ export function atkParseCompxFirmware(data: Uint8Array): AtkCompxFirmwareInfo {
 export const ATK_SENSOR_PERFORMANCE_REGISTER = 0x00b5;
 
 /**
- * Stable marker bytes of the sensor-performance row on the F1 Ultimate 2.0.
- * Bytes 0-1 vary (`[0, 0x55]` in HUB-written rows, `[1, 0x54]` live) and carry
- * an unknown field, so decoding only trusts bytes 2-3 plus the mode pair.
+ * Bytes 2-3 of the row as captured on the F1 Ultimate 2.0 — retained for
+ * compatibility with the row template {@link atkPackSensorMode} builds.
+ *
+ * This pair is **not** a stable marker: it is a scalar pair whose value
+ * mirrors the sleep timeout in 10-second units (captured on the F1 V3
+ * Ultimate+ and the A9 Air: `03 52` at 30 s, `06 4f` at 1 min, `1e 37` at
+ * 5 min — the F1 Ultimate 2.0's `06 4f` was its then-current 60 s sleep).
+ * Decoding therefore validates the three pairs' checksums and ignores their
+ * values except for the mode pair.
  */
 export const ATK_SENSOR_PERFORMANCE_MARKER: readonly number[] = [6, 0x4f];
 
-/** Build the 6-byte sensor-performance row for a mode, or null when invalid. */
+/**
+ * Build the 6-byte sensor-performance row for a mode from the captured
+ * F1 Ultimate 2.0 template, or null when invalid. Prefer
+ * {@link atkPackSensorModeInto} with the row read from the device: it
+ * preserves the other pairs (including the sleep mirror) instead of
+ * assuming this template.
+ */
 export function atkPackSensorMode(mode: number): number[] | null {
   if (!Number.isInteger(mode) || mode < 0 || mode > 2) return null;
   return [0, CHECKSUM_TOTAL, ...ATK_SENSOR_PERFORMANCE_MARKER, mode, (CHECKSUM_TOTAL - mode) & 0xff];
 }
 
+/**
+ * Patch the mode pair (bytes 4-5) of a sensor-performance row read from the
+ * device, preserving the other two pairs, or null when the row's checksums
+ * or the mode are invalid.
+ */
+export function atkPackSensorModeInto(
+  row: Uint8Array | readonly number[],
+  mode: number,
+): number[] | null {
+  if (!Number.isInteger(mode) || mode < 0 || mode > 2) return null;
+  if (row.length < 6) return null;
+  for (let offset = 0; offset < 6; offset += 2) {
+    if (((row[offset]! + row[offset + 1]!) & 0xff) !== CHECKSUM_TOTAL) return null;
+  }
+  return [...row.slice(0, 4), mode, (CHECKSUM_TOTAL - mode) & 0xff];
+}
+
 /** Decode the mode of a 6-byte sensor-performance row, or null when invalid. */
 export function atkDecodeSensorMode(data: Uint8Array | readonly number[]): number | null {
   if (data.length < 6) return null;
-  if (data[2] !== ATK_SENSOR_PERFORMANCE_MARKER[0] || data[3] !== ATK_SENSOR_PERFORMANCE_MARKER[1]) return null;
+  for (let offset = 0; offset < 6; offset += 2) {
+    if (((data[offset]! + data[offset + 1]!) & 0xff) !== CHECKSUM_TOTAL) return null;
+  }
   const mode = data[4]!;
   if (!Number.isInteger(mode) || mode < 0 || mode > 2) return null;
-  if (((mode + data[5]!) & 0xff) !== CHECKSUM_TOTAL) return null;
   return mode;
 }
 
