@@ -476,3 +476,13 @@ full re-pair was exercised through OpenMouse (2026-12-16): the RF id changed
 `0xb5`→`0xc5`, the mouse came back online, and later reads stayed online at
 status 3. The remaining-seconds field is informational at that point
 (it froze at 1 s) and does not gate success.
+
+The wired transport (`0x120a`) was verified separately (2026-12-16): after a
+factory button reset, OpenMouse wrote a key-combination payload and button
+record, uploaded a macro and bound it with a loop count, and switched
+configuration banks over USB, each read back and reflected in HUB. The write
+frames are byte-identical to the dongle captures; protocol tests now exercise
+all stored-config writes over both transports. One wired combo write timed
+out while the mouse was asleep (HUB's "Abnormal mouse sleep" banner); waking
+it and retrying succeeded, so no write-path change was needed. Pairing and
+dongle light stay hidden over USB: both operate on the receiver alone.
