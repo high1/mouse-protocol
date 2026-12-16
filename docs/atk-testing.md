@@ -469,4 +469,10 @@ the A9 Air's 8K dongle pairs with whatever mouse is in its pairing window,
 unlike the R1 SE+ 1K receiver's exact `2,32` request. HUB then polls `0x06`
 for the pair result; the driver sends the frame without waiting for an echo
 (no input report was captured on this channel) and lets telemetry confirm
-completion.
+completion. On this dongle the pair-status byte reads 1 while the window is
+open (countdown 19→16 s observed) and settles at 3, unlike the R1 SE+'s 2;
+the app's completion check accepts each receiver's own settled status. A
+full re-pair was exercised through OpenMouse (2026-12-16): the RF id changed
+`0xb5`→`0xc5`, the mouse came back online, and later reads stayed online at
+status 3. The remaining-seconds field is informational at that point
+(it froze at 1 s) and does not gate success.
