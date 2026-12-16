@@ -43,6 +43,10 @@ import {
   atkBuildAtkR1MacroKey,
   atkUnpackAtkR1MacroActions,
   atkPackButtonAssignment,
+  atkComboPayloadLabel,
+  atkDecodeComboPayload,
+  atkEncodeKeyComboPayload,
+  atkEncodeMultimediaPayload,
   atkPackSensorMode,
   atkPackSensorModeInto,
   atkPackVxeR1LiveSetting,
@@ -327,6 +331,39 @@ test("standard R1 button actions pack into valid four-byte assignments", () => {
     assert.equal(decoded?.checksumValid, true, action.id);
     assert.equal(atkButtonActionId(action.keyClass, action.value1, action.value2), action.id);
   }
+});
+
+test("key combination payloads match the captured A9 Air HUB frames", () => {
+  // Captured at 0x0160 for the Back button (docs/atk-testing.md).
+  assert.deepEqual(atkEncodeKeyComboPayload(0, 0x14), [0x02, 0x81, 0x14, 0x00, 0x41, 0x14, 0x00, 0x69]);
+  assert.deepEqual(
+    atkEncodeKeyComboPayload(0x01, 0x14),
+    [0x04, 0x80, 0x01, 0x00, 0x81, 0x14, 0x00, 0x40, 0x01, 0x00, 0x41, 0x14, 0x00, 0xa5],
+  );
+  assert.deepEqual(atkEncodeKeyComboPayload(0, 0x3a), [0x02, 0x81, 0x3a, 0x00, 0x41, 0x3a, 0x00, 0x1d]);
+  assert.deepEqual(atkDecodeComboPayload(atkEncodeKeyComboPayload(0x01, 0x14)), {
+    kind: "keys", modifierMask: 0x01, hidUsage: 0x14,
+  });
+  assert.equal(atkComboPayloadLabel({ kind: "keys", modifierMask: 0x01, hidUsage: 0x14 }), "Ctrl+Q");
+  assert.equal(atkComboPayloadLabel({ kind: "keys", modifierMask: 0, hidUsage: 0x14 }), "Q");
+  // A modifier alone decodes from its modifier events (HUB Left Ctrl capture).
+  assert.deepEqual(atkDecodeComboPayload([0x02, 0x80, 0x01, 0x00, 0x40, 0x01, 0x00, 0x91]), {
+    kind: "keys", modifierMask: 0x01, hidUsage: 0,
+  });
+  const corrupt = atkEncodeKeyComboPayload(0, 0x14);
+  corrupt[corrupt.length - 1] ^= 0xff;
+  assert.equal(atkDecodeComboPayload(corrupt), null);
+  assert.equal(atkDecodeComboPayload([0x02, 0x81, 0x14]), null);
+  assert.throws(() => atkEncodeKeyComboPayload(0, 0));
+});
+
+test("multimedia payloads match the captured Play/Pause frame", () => {
+  assert.deepEqual(atkEncodeMultimediaPayload(0x00cd), [0x02, 0x82, 0xcd, 0x00, 0x42, 0xcd, 0x00, 0xf5]);
+  assert.deepEqual(atkDecodeComboPayload(atkEncodeMultimediaPayload(0x00cd)), {
+    kind: "multimedia", consumerUsage: 0x00cd,
+  });
+  assert.equal(atkComboPayloadLabel({ kind: "multimedia", consumerUsage: 0x00cd }), "Play/Pause");
+  assert.equal(atkComboPayloadLabel({ kind: "multimedia", consumerUsage: 0x00e9 }), "Volume up");
 });
 
 test("R1 macro tables match the ATK HUB COMPX slot format", () => {

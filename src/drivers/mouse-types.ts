@@ -227,6 +227,12 @@ export interface AtkStoredButton {
   value2: number;
   checksumValid: boolean;
   action: string;
+  /**
+   * Selection id of the decoded shortcut payload (`key:<usage>`,
+   * `combo:<mask>:<usage>`, or `media:<usage>`), present when this button
+   * carries a shortcut-class record whose payload decoded.
+   */
+  comboActionId?: string;
   raw: string;
 }
 

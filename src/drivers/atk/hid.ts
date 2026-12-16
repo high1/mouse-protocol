@@ -19,6 +19,8 @@ import {
   ATK_R1_MACRO_SLOT_LENGTH,
   ATK_R1_MACRO_START_TYPES,
   ATK_R1_PROFILE_COUNT,
+  ATK_R1_SHORTCUT_BASE,
+  ATK_R1_SHORTCUT_SLOT_LENGTH,
   ATK_SENSOR_PERFORMANCE_REGISTER,
   ATK_ANTI_MISTOUCH_OFFSET,
   ATK_VXE_R1_ANGLE_SELECTOR,
@@ -37,6 +39,9 @@ import {
   atkDecodeLiftOff,
   atkDecodeSensorMode,
   atkDecodeButtonAssignment,
+  atkDecodeComboPayload,
+  atkComboPayloadLabel,
+  atkComboPayloadActionId,
   atkDecodeCurrentProfile,
   atkDecodePairingStatus,
   atkDecodeReceiverStatus,
@@ -558,6 +563,25 @@ export class AtkHidClient {
         if (!button) continue;
         const assignment = atkDecodeButtonAssignment(data.subarray(offset * 4, offset * 4 + 4));
         if (!assignment) throw new Error(`The ${button.label.toLowerCase()} assignment is truncated.`);
+        // A shortcut record's meaning lives in this button's payload slot
+        // (0x0100 + index * 32); decode it so the label names the keys.
+        let action = assignment.label;
+        let comboActionId: string | undefined;
+        if (assignment.keyClass === ATK_BUTTON_CLASS.shortcut) {
+          const index = group + offset;
+          const base = ATK_R1_SHORTCUT_BASE + index * ATK_R1_SHORTCUT_SLOT_LENGTH;
+          const payload: number[] = [];
+          for (let at = 0; at < 20; at += 10) {
+            const chunk = await this.read(base + at, 10).catch(() => null);
+            if (!chunk) break;
+            payload.push(...chunk);
+          }
+          const decoded = payload.length === 20 ? atkDecodeComboPayload(payload) : null;
+          if (decoded) {
+            action = atkComboPayloadLabel(decoded);
+            comboActionId = atkComboPayloadActionId(decoded);
+          }
+        }
         buttons.push({
           id: button.id,
           // The shared sixth slot is the A9 Air's DPI button, not a bottom button.
@@ -567,7 +591,8 @@ export class AtkHidClient {
           value1: assignment.value1,
           value2: assignment.value2,
           checksumValid: assignment.checksumValid,
-          action: assignment.label,
+          action,
+          ...(comboActionId ? { comboActionId } : {}),
           raw: assignment.raw,
         });
       }
@@ -592,6 +617,74 @@ export class AtkHidClient {
     if (!action) throw new Error("The selected button action is not supported yet.");
     const record = atkPackButtonAssignment(action as AtkButtonAction);
     return await this.writeR1ButtonRecord(index, record);
+  }
+
+  /**
+   * Assign a key-combination or multimedia payload to one button: the
+   * payload is written to the button's own slot (0x0100 + index * 32) in
+   * ten-byte chunks, verified, then the record becomes the shortcut class.
+   * A9 Air only — its payload layout is captured from ATK HUB
+   * (docs/atk-testing.md); other transports read payloads back but do not
+   * write them yet.
+   */
+  async setAtkButtonComboAssignment(
+    index: number,
+    payload: readonly number[],
+  ): Promise<AtkButtonAssignment> {
+    await this.identify();
+    if (!this.isA9Air()) {
+      throw new Error("Key combination assignments are not available on this connection.");
+    }
+    const button = ATK_R1_BUTTONS[index];
+    if (!button) throw new Error("The selected button is invalid.");
+    const decoded = atkDecodeComboPayload(payload);
+    if (!decoded) throw new Error("The selected key combination is not a valid ATK payload.");
+    const label = atkComboPayloadLabel(decoded);
+    const base = ATK_R1_SHORTCUT_BASE + index * ATK_R1_SHORTCUT_SLOT_LENGTH;
+    const padded = [...payload];
+    while (padded.length % 10 !== 0) padded.push(0);
+    if (padded.length > ATK_R1_SHORTCUT_SLOT_LENGTH) {
+      throw new Error("The selected key combination does not fit its slot.");
+    }
+    const record = atkPackButtonAssignment({
+      id: "shortcut",
+      label: "Shortcut",
+      keyClass: ATK_BUTTON_CLASS.shortcut,
+      value1: 0,
+      value2: 0,
+    });
+    return await this.run(async () => {
+      const previous = await this.readR1MacroBytesUnqueued(base, padded.length);
+      try {
+        await this.writeR1MacroBytesUnqueued(base, padded);
+        const written = await this.readR1MacroBytesUnqueued(base, padded.length);
+        if (!padded.every((byte, at) => written[at] === byte)) {
+          throw new Error("payload readback mismatch");
+        }
+      } catch {
+        await this.writeR1MacroBytesUnqueued(base, previous).catch(() => undefined);
+        this.lastStatus = null;
+        throw new Error(`The ${button.label.toLowerCase()} key combination did not survive readback.`);
+      }
+      let assignment: AtkButtonAssignment;
+      try {
+        assignment = await this.writeR1ButtonRecordUnqueued(index, record);
+      } catch (error) {
+        await this.writeR1MacroBytesUnqueued(base, previous).catch(() => undefined);
+        throw error;
+      }
+      const named = { ...assignment, label };
+      const cached = this.lastStatus?.atkButtonMappings;
+      if (cached) {
+        this.patch({
+          atkButtonMappings: cached.map((mapping) =>
+            mapping.id === button.id
+              ? { ...mapping, action: label, comboActionId: atkComboPayloadActionId(decoded) }
+              : mapping),
+        });
+      }
+      return named;
+    });
   }
 
   /**
@@ -908,8 +1001,9 @@ export class AtkHidClient {
     const cached = this.lastStatus?.atkButtonMappings;
     // Without cached mappings there is nothing to patch; force a full reload.
     if (!cached) this.lastStatus = null;
-    const buttons = (cached ?? []).map((mapping) =>
-      mapping.id === button.id ? {
+    const buttons = (cached ?? []).map((mapping) => {
+      if (mapping.id !== button.id) return mapping;
+      const patched = {
         ...mapping,
         keyClass: assignment.keyClass,
         value1: assignment.value1,
@@ -917,7 +1011,11 @@ export class AtkHidClient {
         checksumValid: assignment.checksumValid,
         action: assignment.label,
         raw: assignment.raw,
-      } : mapping);
+      };
+      // A direct record supersedes any combo payload the button carried.
+      if (assignment.keyClass !== ATK_BUTTON_CLASS.shortcut) delete patched.comboActionId;
+      return patched;
+    });
     this.patch({ atkButtonMappings: buttons });
     return assignment;
   }

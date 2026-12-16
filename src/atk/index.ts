@@ -842,6 +842,199 @@ export function atkPackButtonAssignment(action: AtkButtonAction): number[] {
   ];
 }
 
+/** Modifier bits carried by key-combination payload events. */
+export const ATK_BUTTON_MODIFIERS = {
+  ctrl: 0x01,
+  shift: 0x02,
+  alt: 0x04,
+  win: 0x08,
+} as const;
+
+/** Keyboard usages a button can emit through a combination payload. */
+export const ATK_BUTTON_KEY_ACTIONS: readonly { label: string; usage: number }[] = [
+  ...Array.from({ length: 26 }, (_, index) => ({ label: String.fromCharCode(65 + index), usage: 0x04 + index })),
+  ...Array.from({ length: 9 }, (_, index) => ({ label: String(index + 1), usage: 0x1e + index })),
+  { label: "0", usage: 0x27 },
+  { label: "Enter", usage: 0x28 },
+  { label: "Escape", usage: 0x29 },
+  { label: "Backspace", usage: 0x2a },
+  { label: "Tab", usage: 0x2b },
+  { label: "Space", usage: 0x2c },
+  { label: "-", usage: 0x2d },
+  { label: "=", usage: 0x2e },
+  { label: "[", usage: 0x2f },
+  { label: "]", usage: 0x30 },
+  { label: ";", usage: 0x31 },
+  { label: "'", usage: 0x32 },
+  { label: "`", usage: 0x33 },
+  { label: "\\", usage: 0x34 },
+  { label: ",", usage: 0x36 },
+  { label: ".", usage: 0x37 },
+  { label: "/", usage: 0x38 },
+  ...Array.from({ length: 12 }, (_, index) => ({ label: `F${index + 1}`, usage: 0x3a + index })),
+  { label: "Print Screen", usage: 0x46 },
+  { label: "Scroll Lock", usage: 0x47 },
+  { label: "Pause", usage: 0x48 },
+  { label: "Insert", usage: 0x49 },
+  { label: "Home", usage: 0x4a },
+  { label: "Page Up", usage: 0x4b },
+  { label: "Delete", usage: 0x4c },
+  { label: "End", usage: 0x4d },
+  { label: "Page Down", usage: 0x4e },
+  { label: "Right arrow", usage: 0x4f },
+  { label: "Left arrow", usage: 0x50 },
+  { label: "Down arrow", usage: 0x51 },
+  { label: "Up arrow", usage: 0x52 },
+  { label: "Num /", usage: 0x54 },
+  { label: "Num *", usage: 0x55 },
+  { label: "Num -", usage: 0x56 },
+  { label: "Num +", usage: 0x57 },
+  { label: "Num Enter", usage: 0x58 },
+  ...Array.from({ length: 9 }, (_, index) => ({ label: `Num ${index + 1}`, usage: 0x59 + index })),
+  { label: "Num 0", usage: 0x62 },
+  { label: "Num .", usage: 0x63 },
+  { label: "Left Ctrl", usage: 0x01 },
+  { label: "Left Shift", usage: 0x02 },
+  { label: "Left Alt", usage: 0x04 },
+  { label: "Left Win", usage: 0xe3 },
+  { label: "Right Ctrl", usage: 0xe0 },
+  { label: "Right Shift", usage: 0xe1 },
+  { label: "Right Alt", usage: 0xe2 },
+  { label: "Right Win", usage: 0xe7 },
+  { label: "Menu", usage: 0x65 },
+];
+
+/** Consumer usages a button can emit through a combination payload. */
+export const ATK_BUTTON_MULTIMEDIA_ACTIONS: readonly { label: string; usage: number }[] = [
+  { label: "Brightness up", usage: 0x006f },
+  { label: "Brightness down", usage: 0x0070 },
+  { label: "Media player", usage: 0x0183 },
+  { label: "Play/Pause", usage: 0x00cd },
+  { label: "Next track", usage: 0x00b5 },
+  { label: "Previous track", usage: 0x00b6 },
+  { label: "Stop", usage: 0x00b7 },
+  { label: "Mute", usage: 0x00e2 },
+  { label: "Volume up", usage: 0x00e9 },
+  { label: "Volume down", usage: 0x00ea },
+  { label: "Email", usage: 0x018a },
+  { label: "Calculator", usage: 0x0192 },
+  { label: "My computer", usage: 0x0194 },
+  { label: "Web home", usage: 0x0223 },
+  { label: "Web search", usage: 0x0221 },
+  { label: "Web forward", usage: 0x0225 },
+  { label: "Web back", usage: 0x0224 },
+  { label: "Web stop", usage: 0x0226 },
+  { label: "Web refresh", usage: 0x0227 },
+  { label: "Web favorites", usage: 0x022a },
+];
+
+const ATK_KEY_LABEL_BY_USAGE: ReadonlyMap<number, string> = new Map(
+  ATK_BUTTON_KEY_ACTIONS.map((action) => [action.usage, action.label]),
+);
+const ATK_MULTIMEDIA_LABEL_BY_USAGE: ReadonlyMap<number, string> = new Map(
+  ATK_BUTTON_MULTIMEDIA_ACTIONS.map((action) => [action.usage, action.label]),
+);
+
+/** A button payload: key events with a modifier mask, or one consumer action. */
+export type AtkComboPayload =
+  | { kind: "keys"; modifierMask: number; hidUsage: number }
+  | { kind: "multimedia"; consumerUsage: number };
+
+function atkComboChecksum(body: readonly number[]): number {
+  return (CHECKSUM_TOTAL - (body.reduce((total, byte) => total + byte, 0) & 0xff)) & 0xff;
+}
+
+/**
+ * Pack a key combination into the vendor payload record: an event count,
+ * press/release triples (modifier events first, then the key), and a
+ * checksum byte bringing the record sum to 0x55. Captured from ATK HUB on
+ * the A9 Air (Q, F1, Left Ctrl, Ctrl+Q); see docs/atk-testing.md.
+ */
+export function atkEncodeKeyComboPayload(modifierMask: number, hidUsage: number): number[] {
+  if (!Number.isInteger(modifierMask) || modifierMask < 0 || modifierMask > 0x0f) {
+    throw new Error("An ATK key combination modifier mask must be 0-15.");
+  }
+  if (!Number.isInteger(hidUsage) || hidUsage < 0 || hidUsage > 0xff) {
+    throw new Error("An ATK key combination usage must be a byte.");
+  }
+  if (modifierMask === 0 && hidUsage === 0) {
+    throw new Error("An ATK key combination needs a modifier or a key.");
+  }
+  const modifiers = [0x01, 0x02, 0x04, 0x08].filter((bit) => (modifierMask & bit) !== 0);
+  const events: number[] = [];
+  for (const bit of modifiers) events.push(0x80, bit, 0);
+  if (hidUsage !== 0) events.push(0x81, hidUsage, 0);
+  for (const bit of modifiers) events.push(0x40, bit, 0);
+  if (hidUsage !== 0) events.push(0x41, hidUsage, 0);
+  const body = [events.length / 3, ...events];
+  return [...body, atkComboChecksum(body)];
+}
+
+/** Pack one consumer action into the vendor payload record. */
+export function atkEncodeMultimediaPayload(consumerUsage: number): number[] {
+  if (!Number.isInteger(consumerUsage) || consumerUsage < 0 || consumerUsage > 0xffff) {
+    throw new Error("An ATK multimedia usage must be a 16-bit value.");
+  }
+  const lo = consumerUsage & 0xff;
+  const hi = (consumerUsage >> 8) & 0xff;
+  const body = [0x02, 0x82, lo, hi, 0x42, lo, hi];
+  return [...body, atkComboChecksum(body)];
+}
+
+/** Decode a combination payload record, ignoring any padding after it. */
+export function atkDecodeComboPayload(input: Uint8Array | readonly number[]): AtkComboPayload | null {
+  const data = Array.from(input);
+  if (data.length < 4) return null;
+  const count = data[0]!;
+  const end = 1 + count * 3;
+  if (count < 1 || count > 6 || data.length < end + 1) return null;
+  const body = data.slice(0, end);
+  if (((body.reduce((total, byte) => total + byte, 0) + data[end]!) & 0xff) !== CHECKSUM_TOTAL) return null;
+  const events = Array.from({ length: count }, (_, index) => {
+    const offset = 1 + index * 3;
+    return { head: data[offset]!, code: data[offset + 1]!, value: data[offset + 2]! };
+  });
+  const first = events[0]!;
+  if (first.head === 0x82 || first.head === 0x83) {
+    if (count !== 2) return null;
+    return { kind: "multimedia", consumerUsage: first.code | (first.value << 8) };
+  }
+  let modifierMask = 0;
+  let hidUsage = 0;
+  for (const event of events) {
+    if (event.head === 0x80) modifierMask |= event.code & 0x0f;
+    else if (event.head === 0x81) hidUsage = event.code;
+    else if (event.head !== 0x40 && event.head !== 0x41) return null;
+  }
+  if (modifierMask === 0 && hidUsage === 0) return null;
+  return { kind: "keys", modifierMask, hidUsage };
+}
+
+/** The display label for a decoded combination payload. */
+export function atkComboPayloadLabel(payload: AtkComboPayload): string {
+  if (payload.kind === "multimedia") {
+    return ATK_MULTIMEDIA_LABEL_BY_USAGE.get(payload.consumerUsage)
+      ?? `Consumer 0x${payload.consumerUsage.toString(16).padStart(4, "0")}`;
+  }
+  const parts: string[] = [];
+  if ((payload.modifierMask & 0x01) !== 0) parts.push("Ctrl");
+  if ((payload.modifierMask & 0x02) !== 0) parts.push("Shift");
+  if ((payload.modifierMask & 0x04) !== 0) parts.push("Alt");
+  if ((payload.modifierMask & 0x08) !== 0) parts.push("Win");
+  if (payload.hidUsage !== 0) {
+    parts.push(ATK_KEY_LABEL_BY_USAGE.get(payload.hidUsage) ?? `Key 0x${payload.hidUsage.toString(16).padStart(2, "0")}`);
+  }
+  return parts.join("+");
+}
+
+/** Stable selection id for a decoded combo payload (`key:`/`combo:`/`media:`). */
+export function atkComboPayloadActionId(payload: AtkComboPayload): string {
+  if (payload.kind === "multimedia") return `media:${payload.consumerUsage}`;
+  return payload.modifierMask === 0
+    ? `key:${payload.hidUsage}`
+    : `combo:${payload.modifierMask}:${payload.hidUsage}`;
+}
+
 export const ATK_BUTTON_CLASS = {
   disabled: 0x00,
   mouse: 0x01,

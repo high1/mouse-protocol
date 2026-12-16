@@ -8,9 +8,12 @@ import {
   atkPackDpiStage,
   atkPackDpiStageForSensor,
   atkUnpackDpiStageForSensor,
+  atkEncodeKeyComboPayload,
+  atkEncodeMultimediaPayload,
 } from "@openmouse/protocol/atk";
 import { wePackScalarPair } from "@openmouse/protocol/endgame-gear-we";
 import { AtkHidClient } from "./hid.ts";
+import type { MouseStatus } from "../mouse-types.ts";
 import { atkCatalogDevice, atkCatalogSensorForCidMid } from "./products.ts";
 import { PulsarHidClient } from "../pulsar/pulsar-hid.ts";
 import { createSupportedClient, deviceBrand } from "../registry.ts";
@@ -1442,6 +1445,124 @@ test("A9 Air switches configuration banks with readback", async () => {
     assert.deepEqual([...selection!.subarray(0, 7)], [0x0f, 0, 0, 0, 1, 1, 0]);
     assert.equal(sumFrame(8, selection!), 0x55);
   }
+});
+
+test("A9 Air shortcut records decode their payload into the mapping label", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0, [0x01, 0x15]),
+    reply(0x0e, 0, [0x00]),
+    reply(0x08, 0x0060, [...button(1, 1), ...button(1, 2)]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(5, 0)]),
+    // Back (index 3) payload slot at 0x0160: captured Ctrl+Q record, read
+    // in the vendor's ten-byte chunks.
+    reply(0x08, 0x0160, atkEncodeKeyComboPayload(0x01, 0x14).concat([0, 0, 0]).slice(0, 10)),
+    reply(0x08, 0x016a, [...atkEncodeKeyComboPayload(0x01, 0x14).slice(10), 0, 0, 0, 0, 0, 0]),
+    reply(0x08, 0x0070, [...button(1, 16), ...button(2, 1)]),
+  ];
+
+  const stored = await new AtkHidClient(fake).readR1StoredConfiguration();
+  const back = stored.buttons.find((candidate) => candidate.id === "back");
+  assert.equal(back?.keyClass, ATK_BUTTON_CLASS.shortcut);
+  assert.equal(back?.action, "Ctrl+Q");
+  assert.equal(back?.comboActionId, "combo:1:20");
+});
+
+test("A9 Air writes a key combination payload then the shortcut record", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  const payload = atkEncodeKeyComboPayload(0x01, 0x14);
+  const padded = [...payload, 0, 0, 0, 0, 0, 0];
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x15]),
+    reply(0x08, 0x0160, Array.from({ length: 10 }, () => 0xff)),
+    reply(0x08, 0x016a, Array.from({ length: 10 }, () => 0xff)),
+    reply(0x08, 0x0160, padded.slice(0, 10)),
+    reply(0x08, 0x016a, padded.slice(10, 20)),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(5, 0)]),
+  ];
+
+  const assignment = await new AtkHidClient(fake).setAtkButtonComboAssignment(3, payload);
+  assert.equal(assignment.keyClass, ATK_BUTTON_CLASS.shortcut);
+  assert.equal(assignment.label, "Ctrl+Q");
+  const transport = fake as unknown as FakeAtkDevice;
+  const payloadWrites = transport.sent.filter(({ reportId, data }) =>
+    reportId === 8 && data[0] === 0x07 && data[2] === 0x01);
+  assert.equal(payloadWrites.length, 2, "payload written in two ten-byte chunks");
+  assert.deepEqual(Array.from(payloadWrites[0]!.data.subarray(5, 15)), padded.slice(0, 10));
+  assert.deepEqual(Array.from(payloadWrites[1]!.data.subarray(5, 15)), padded.slice(10, 20));
+  const recordWrite = transport.sent.find(({ reportId, data }) =>
+    reportId === 8 && data[0] === 0x07 && data[3] === 0x68);
+  assert.deepEqual(Array.from(recordWrite!.data.subarray(5, 13)), [...button(1, 4), ...button(5, 0)]);
+});
+
+test("A9 Air writes a multimedia payload for Play/Pause", async () => {
+  const fake = device(0x120a, "ATK A9 Air");
+  const payload = atkEncodeMultimediaPayload(0x00cd);
+  const padded = [...payload, 0, 0];
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x15]),
+    reply(0x08, 0x0160, Array.from({ length: 10 }, () => 0xff)),
+    reply(0x08, 0x0160, padded),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(5, 0)]),
+  ];
+
+  const assignment = await new AtkHidClient(fake).setAtkButtonComboAssignment(3, payload);
+  assert.equal(assignment.label, "Play/Pause");
+});
+
+test("A9 Air combo assignment can be replaced by a direct assignment", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  const payload = atkEncodeMultimediaPayload(0x00cd);
+  const padded = [...payload, 0, 0];
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x15]),
+    reply(0x08, 0x0160, Array.from({ length: 10 }, () => 0xff)),
+    reply(0x08, 0x0160, padded),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(5, 0)]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(5, 0)]),
+    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+  ];
+  const client = new AtkHidClient(fake);
+
+  assert.equal((await client.setAtkButtonComboAssignment(3, payload)).label, "Play/Pause");
+  // Prime the cached status the way a connected UI session would hold it.
+  (client as unknown as { lastStatus: MouseStatus | null }).lastStatus = {
+    atkButtonMappings: [{
+      id: "back",
+      name: "Back button",
+      address: 0x6c,
+      keyClass: ATK_BUTTON_CLASS.shortcut,
+      value1: 0,
+      value2: 0,
+      checksumValid: true,
+      action: "Play/Pause",
+      comboActionId: "media:205",
+      raw: "05 00 00 50",
+    }],
+  } as MouseStatus;
+  assert.equal((await client.setR1ButtonAssignment(3, "back")).label, "Back");
+  const patched = (client as unknown as { lastStatus: MouseStatus | null }).lastStatus?.atkButtonMappings
+    ?.find((mapping) => mapping.id === "back");
+  assert.equal(patched?.keyClass, ATK_BUTTON_CLASS.mouse);
+  assert.equal(patched?.comboActionId, undefined, "direct assignment clears the combo selection");
+  const transport = fake as unknown as FakeAtkDevice;
+  const recordWrites = transport.sent.filter(({ reportId, data }) =>
+    reportId === 8 && data[0] === 0x07 && data[3] === 0x68);
+  assert.equal(recordWrites.length, 2);
+  assert.deepEqual(Array.from(recordWrites[1]!.data.subarray(5, 13)), [...button(1, 4), ...button(1, 8)]);
+});
+
+test("combo writes are refused off the A9 Air identity", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [reply(0x10, 0, [0x01, 0x08])]; // F1 Ultimate 2.0
+  await assert.rejects(
+    new AtkHidClient(fake).setAtkButtonComboAssignment(3, atkEncodeKeyComboPayload(0, 0x14)),
+    /not available on this connection/,
+  );
+  assert.equal((fake as unknown as FakeAtkDevice).sent.some(({ data }) => data[0] === 0x07), false);
 });
 
 test("X1 Pro Max identity selects PAW3950 decoding on wired and 8K receiver transports", async () => {
