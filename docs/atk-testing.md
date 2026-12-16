@@ -462,6 +462,21 @@ shared action catalog, and macro slots, are not yet enabled: a sampled
 scan found no macro data onboard (`0x00e8`-`0x2000` erased, beyond that
 zero-filled), so macro support waits for a HUB-created macro capture.
 
+Keybinding captures (`captures/atk-a9-air/atk-a9-air-keybindings-frames.json`,
+`atk-a9-air-macro-frames.json`) then showed
+class `0x05` shortcut assignments store a packed-event payload in the
+button's own slot at `0x0100 + index * 32`: a count byte, press/release
+triples (modifier events `0x80`/`0x40` carry the mask bit as their code, the
+key event is `0x81`/`0x41`), and a checksum byte summing the record to
+`0x55`. Multimedia assignments use the same slot with consumer heads
+`0x82`/`0x42` and a 16-bit usage split lo/hi (Play/Pause `0x00cd` captured).
+Disable writes mouse-class value 0. Flame Key (class `0x04`) never fires on
+this firmware — count and continuous saves in HUB itself produce no
+keystrokes — so it is vendor-broken and no writer or UI is shipped for it.
+Macros use the R1 slot format at `0x0300` byte-for-byte, with the start
+method in the bind record (`0xfe` hold-to-cycle, `0xfd` loop-until-this-key,
+`0xff` loop-until-any-key, or a loop count).
+
 Receiver pairing (`captures/atk-a9-air/atk-a9-air-frames-pairing.json`):
 ATK HUB's Pair Now action sends the same command `0x05` as the R1 SE+, but
 with a length-2 wildcard payload (CID/MID `0,0`) on the `0x11d9` dongle —
