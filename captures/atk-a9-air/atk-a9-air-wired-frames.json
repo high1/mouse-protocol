@@ -1,0 +1,676 @@
+[
+  {
+    "t": 36694,
+    "mark": "DPI 3: OFF"
+  },
+  {
+    "t": 42639,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 10 45 03 52 01 54 00 55 00 55 93"
+  },
+  {
+    "t": 47926,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 10 45 02 53 01 54 00 55 00 55 93"
+  },
+  {
+    "t": 47936,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 0c 08 4f 4f 00 b7 77 77 00 67 00 00 88"
+  },
+  {
+    "t": 47943,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 14 08 9f 9f 00 17 3f 3f 44 93 00 00 80"
+  },
+  {
+    "t": 47945,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 1c 08 3f 3f 44 93 3f 3f 44 93 00 00 78"
+  },
+  {
+    "t": 47947,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 24 08 3f 3f 44 93 3f 3f 44 93 00 00 70"
+  },
+  {
+    "t": 47948,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 2c 08 00 ff 00 56 00 00 ff 56 00 00 68"
+  },
+  {
+    "t": 47950,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 34 08 00 00 ff 56 ff 00 ff 57 00 00 60"
+  },
+  {
+    "t": 47951,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 3c 08 ff 00 ff 57 ff 00 ff 57 00 00 58"
+  },
+  {
+    "t": 47952,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 44 08 ff 00 ff 57 ff 00 ff 57 00 00 50"
+  },
+  {
+    "t": 61221,
+    "mark": "DPI 2: 1600"
+  },
+  {
+    "t": 68049,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 0c 08 4f 4f 00 b7 9f 9f 00 17 00 00 88"
+  },
+  {
+    "t": 68055,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 14 08 9f 9f 00 17 3f 3f 44 93 00 00 80"
+  },
+  {
+    "t": 68057,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 1c 08 3f 3f 44 93 3f 3f 44 93 00 00 78"
+  },
+  {
+    "t": 68058,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 24 08 3f 3f 44 93 3f 3f 44 93 00 00 70"
+  },
+  {
+    "t": 80810,
+    "mark": "DPI 2: 1200"
+  },
+  {
+    "t": 83632,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 0c 08 4f 4f 00 b7 77 77 00 67 00 00 88"
+  },
+  {
+    "t": 83638,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 14 08 9f 9f 00 17 3f 3f 44 93 00 00 80"
+  },
+  {
+    "t": 83640,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 1c 08 3f 3f 44 93 3f 3f 44 93 00 00 78"
+  },
+  {
+    "t": 83641,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 24 08 3f 3f 44 93 3f 3f 44 93 00 00 70"
+  },
+  {
+    "t": 92928,
+    "mark": "DPI 1: 800"
+  },
+  {
+    "t": 94764,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 10 45 02 53 00 55 00 55 00 55 93"
+  },
+  {
+    "t": 120797,
+    "mark": "Polling Rate: 125"
+  },
+  {
+    "t": 122814,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 08 4d 02 53 00 55 00 55 00 55 93"
+  },
+  {
+    "t": 130368,
+    "mark": "Polling Rate: 250"
+  },
+  {
+    "t": 132147,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 04 51 02 53 00 55 00 55 00 55 93"
+  },
+  {
+    "t": 137855,
+    "mark": "Polling Rate: 500"
+  },
+  {
+    "t": 139440,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 02 53 02 53 00 55 00 55 00 55 93"
+  },
+  {
+    "t": 145311,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 01 54 02 53 00 55 00 55 00 55 93"
+  },
+  {
+    "t": 147696,
+    "mark": "Polling Rate: 1K"
+  },
+  {
+    "t": 152277,
+    "mark": "Polling Rate: 4K"
+  },
+  {
+    "t": 153624,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 20 35 02 53 00 55 00 55 00 55 93"
+  },
+  {
+    "t": 156964,
+    "mark": "Polling Rate: 8K"
+  },
+  {
+    "t": 158268,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 40 15 02 53 00 55 00 55 00 55 93"
+  },
+  {
+    "t": 164326,
+    "mark": "Polling Rate: 2K"
+  },
+  {
+    "t": 165789,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 10 45 02 53 00 55 00 55 00 55 93"
+  },
+  {
+    "t": 187902,
+    "mark": "Sensor Sampling Rate: Basic Mode"
+  },
+  {
+    "t": 189594,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 03 52 00 55 00 00 00 00 8c"
+  },
+  {
+    "t": 202294,
+    "mark": "Sensor Sampling Rate: ATK Shard Competitive Firmware MAX"
+  },
+  {
+    "t": 205327,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 03 52 02 53 00 00 00 00 8c"
+  },
+  {
+    "t": 218929,
+    "mark": "Sensor Sampling Rate: ATK Shard Competitive Firmware"
+  },
+  {
+    "t": 221817,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 03 52 01 54 00 00 00 00 8c"
+  },
+  {
+    "t": 247125,
+    "mark": "Movement Synchronization: ON"
+  },
+  {
+    "t": 248913,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 01 54 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 256357,
+    "mark": "Movement Synchronization: OFF"
+  },
+  {
+    "t": 256757,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 276068,
+    "mark": "Straight Line Correction: ON"
+  },
+  {
+    "t": 277914,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 03 52 01 54 00 55 ea"
+  },
+  {
+    "t": 286134,
+    "mark": "Straight Line Correction: OFF"
+  },
+  {
+    "t": 288147,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 305252,
+    "mark": "Ripple Correction: ON"
+  },
+  {
+    "t": 307567,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 03 52 00 55 01 54 ea"
+  },
+  {
+    "t": 313511,
+    "mark": "Ripple Correction: OFF"
+  },
+  {
+    "t": 315373,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 345827,
+    "mark": "Ultra Long Range Mode: ON"
+  },
+  {
+    "t": 347154,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "16 00 00 00 0a 01 00 00 00 00 00 00 00 00 00 2c"
+  },
+  {
+    "t": 352147,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "16 00 00 00 0a 00 00 00 00 00 00 00 00 00 00 2d"
+  },
+  {
+    "t": 353882,
+    "mark": "Ultra Long Range Mode: OFF"
+  },
+  {
+    "t": 370742,
+    "mark": "Key Debounce Delay: 1ms"
+  },
+  {
+    "t": 373584,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 01 54 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 378065,
+    "mark": "Key Debounce Delay: 2ms"
+  },
+  {
+    "t": 380685,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 02 53 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 388856,
+    "mark": "Key Debounce Delay: 4ms"
+  },
+  {
+    "t": 390490,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 04 51 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 395062,
+    "mark": "Key Debounce Delay: 8ms"
+  },
+  {
+    "t": 396691,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 08 4d 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 404396,
+    "mark": "Key Debounce Delay: 15ms"
+  },
+  {
+    "t": 406127,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 0f 46 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 411391,
+    "mark": "Key Debounce Delay: 20ms"
+  },
+  {
+    "t": 413175,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 14 41 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 418696,
+    "mark": "Key Debounce Delay: 0ms"
+  },
+  {
+    "t": 421616,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 437742,
+    "mark": "Sleep Time Setting: 1min"
+  },
+  {
+    "t": 439475,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 06 4f 00 55 00 55 ea"
+  },
+  {
+    "t": 439477,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 06 4f 01 54 00 00 00 00 8c"
+  },
+  {
+    "t": 446675,
+    "mark": "Sleep Time Setting: 2min"
+  },
+  {
+    "t": 448534,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 0c 49 00 55 00 55 ea"
+  },
+  {
+    "t": 448536,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 0c 49 01 54 00 00 00 00 8c"
+  },
+  {
+    "t": 454279,
+    "mark": "Sleep Time Setting: 3min"
+  },
+  {
+    "t": 456122,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 12 43 00 55 00 55 ea"
+  },
+  {
+    "t": 456126,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 12 43 01 54 00 00 00 00 8c"
+  },
+  {
+    "t": 461173,
+    "mark": "Sleep Time Setting: 5min"
+  },
+  {
+    "t": 463211,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 1e 37 00 55 00 55 ea"
+  },
+  {
+    "t": 463213,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 1e 37 01 54 00 00 00 00 8c"
+  },
+  {
+    "t": 468143,
+    "mark": "Sleep Time Setting: 20min"
+  },
+  {
+    "t": 469688,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 78 dd 00 55 00 55 ea"
+  },
+  {
+    "t": 469690,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 78 dd 01 54 00 00 00 00 8c"
+  },
+  {
+    "t": 474272,
+    "mark": "Sleep Time Setting: 25min"
+  },
+  {
+    "t": 476089,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 96 bf 00 55 00 55 ea"
+  },
+  {
+    "t": 476092,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 96 bf 01 54 00 00 00 00 8c"
+  },
+  {
+    "t": 482820,
+    "mark": "Sleep Time Setting: 30min"
+  },
+  {
+    "t": 484386,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 b4 a1 00 55 00 55 ea"
+  },
+  {
+    "t": 484388,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 b4 a1 01 54 00 00 00 00 8c"
+  },
+  {
+    "t": 491608,
+    "mark": "Sleep Time Setting: 30s"
+  },
+  {
+    "t": 493099,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 a9 0a 00 55 00 55 03 52 00 55 00 55 ea"
+  },
+  {
+    "t": 493102,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 b5 06 01 54 03 52 01 54 00 00 00 00 8c"
+  },
+  {
+    "t": 537187,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 0a 02 04 51 00 00 00 00 00 00 00 00 e5"
+  },
+  {
+    "t": 539119,
+    "mark": "LOD Height Tolerance: 1.0 mm"
+  },
+  {
+    "t": 546694,
+    "mark": "LOD Height Tolerance: 1.4 mm"
+  },
+  {
+    "t": 550566,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 0a 02 08 4d 00 00 00 00 00 00 00 00 e5"
+  },
+  {
+    "t": 557583,
+    "mark": "LOD Height Tolerance: 1.7 mm"
+  },
+  {
+    "t": 560202,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 0a 02 0b 4a 00 00 00 00 00 00 00 00 e5"
+  },
+  {
+    "t": 566155,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 0a 02 0b 4a 00 00 00 00 00 00 00 00 e5"
+  },
+  {
+    "t": 571484,
+    "mark": "LOD Height Tolerance: 0.7 mm"
+  },
+  {
+    "t": 574441,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 0a 02 01 54 00 00 00 00 00 00 00 00 e5"
+  },
+  {
+    "t": 605591,
+    "mark": "BHOP scroll anti-mistouch: 100ms"
+  },
+  {
+    "t": 607246,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 10 45 02 53 00 55 0a 4b 00 55 93"
+  },
+  {
+    "t": 616653,
+    "mark": "BHOP scroll anti-mistouch: 500ms"
+  },
+  {
+    "t": 620575,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 10 45 02 53 00 55 32 23 00 55 93"
+  },
+  {
+    "t": 627260,
+    "mark": "BHOP scroll anti-mistouch: 1000ms"
+  },
+  {
+    "t": 630116,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 10 45 02 53 00 55 64 f1 00 55 93"
+  },
+  {
+    "t": 635037,
+    "mark": "BHOP scroll anti-mistouch: 100ms"
+  },
+  {
+    "t": 637575,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 10 45 02 53 00 55 0a 4b 00 55 93"
+  },
+  {
+    "t": 645519,
+    "mark": "BHOP scroll anti-mistouch: OFF"
+  },
+  {
+    "t": 647370,
+    "dir": "OUT",
+    "pid": "0x120a",
+    "reportId": 8,
+    "data": "07 00 00 00 0a 10 45 02 53 00 55 00 55 00 55 93"
+  }
+]

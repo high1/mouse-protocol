@@ -405,3 +405,46 @@ The owner confirms the sensor is PAW3950 Ultra, matching the vendor
 catalogue label for PID 1263 (CID/MID 2,13; the PAW3395Ultra sibling is
 PID 0x1224 at 2,4). The profile uses the PAW3950 Ultra range: 10 to
 42,000 DPI, stepped 10 below 10,000, 50 to 30,000 and 100 above.
+
+## ATK A9 Air (0x11d9 8K dongle)
+
+ATK A9 Air has CID/MID `1,21` over both wired and wireless. The PHANTOM
+ULTIMATE (PAW3955Master) shares the same CID/MID, but it is an `ff05`
+device (product id `0x1312`) handled by the separate BITMOUSE driver, so
+it does not reach this code. Firmware: mouse 3.03, receiver 3.01.
+
+Receiver telemetry works over this dongle: command `0x03` reported the
+mouse online with an RF id, and `0x06` reported the pairing state idle.
+The settings use the generic ATK config map on ff02 report 8 — system,
+lift-off, advanced, sensor-performance and angle rows all match HUB's
+values (2000 Hz, 2 stages at 800/1600 with stage 1 active, lift-off code 4
+= 1.0 mm on the continuous scale, debounce 0, sleep 60 s, sensor mode
+Shard, angle 0). HUB frames captured with a WebHID sendReport hook
+(`captures/atk-a9-air/`) confirm the F1-family layouts transfer unchanged:
+sensor-mode writes patch only the mode pair of the `0x00b5` row (bytes 2–3
+mirror the sleep units, rewritten by HUB on every sleep change), dongle
+light is command `0x14` modes 0–3, long-range is `0x16` set with a `0x17`
+read reply in the R1 format, and anti-mistouch is system-row bytes 6–7 in
+10 ms units. Debounce and sleep use the sparse HUB lists (0/1/2/4/8/15/20 ms;
+30 s–30 min). HUB DPI Settings shows 8 slots (10–42,000 DPI), written as
+4-byte PAW3950Ultra rows at `0x000c` in two-stage batches.
+
+There is no DPI quick toggle on this model: HUB's Parameter page has no
+such setting and system-row bytes 8–9 read `00 55`.
+
+The wired mouse (`373b:120a`, same CID/MID `1,21`) was captured the same way
+(`captures/atk-a9-air/atk-a9-air-wired-frames.json`): it exposes the same
+ff02 report-8 channel, and every frame — polling sweep, sensor row, advanced
+row, long-range `0x16` set (with `0x17` read replies in the R1 format),
+sleep mirror, anti-mistouch, DPI stage rows and a stage-count write
+(3 → 2 in HUB's DPI Settings) — is byte-identical to the wireless capture.
+Differences are only in what HUB offers: polling and sensor-mode lists are
+the same, Ultra Long Range is present wired, but the Dongle Light Effect
+section is absent (the LED is on the receiver), so dongle light stays
+gated to wireless transports. Telemetry command `0x03` also answers over
+USB with the same payload, but the driver keeps receiver telemetry
+wireless-only (the hardware test skips that check when wired, and the
+wired `0x06` pairing reply header differs). OpenMouse writes over USB use
+the same captured frames, and the wired hardware test passes in full
+(all applicable checks pass; wireless-link/telemetry/battery checks skip
+when wired, as designed).
