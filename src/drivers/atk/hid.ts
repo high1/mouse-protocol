@@ -1047,9 +1047,12 @@ export class AtkHidClient {
    * captured from ATK HUB (docs/atk-testing.md).
    */
   async startR1ReceiverPairing(cid: number, mid: number): Promise<void> {
-    await this.identify();
+    // A fresh receiver has no paired mouse to answer the CID/MID handshake,
+    // so identity must not gate pairing. The USB id and config collection
+    // identify the receiver on their own.
     const a9Dongle = this.device.vendorId === VENDOR_ID.atk
-      && this.device.productId === ATK_A9_AIR_RECEIVER_PID && this.isA9Air();
+      && this.device.productId === ATK_A9_AIR_RECEIVER_PID
+      && this.supportsReceiverTelemetry();
     const r1Dongle = this.device.vendorId === VENDOR_ID.vgn
       && this.device.productId === VXE_R1_COMPX_RECEIVER_PID;
     if (!a9Dongle && !r1Dongle) {

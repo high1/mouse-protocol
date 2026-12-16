@@ -477,6 +477,15 @@ full re-pair was exercised through OpenMouse (2026-12-16): the RF id changed
 status 3. The remaining-seconds field is informational at that point
 (it froze at 1 s) and does not gate success.
 
+Pairing is gated on the receiver's USB id and config collection, not on a
+paired mouse's CID/MID: a replacement dongle with no mouse answers no `0x10`
+handshake, and the wildcard `0,0` request must still be sendable (ATK HUB
+does exactly this, as its capture shows). A test covers an unpaired dongle.
+The mouse can be wired to the PC at the same time — HUB shows Pair Receiver
+in that state — because the pair command goes to the receiver handle, not
+over the cable; OpenMouse reaches that receiver by connecting to it as its
+own device.
+
 The wired transport (`0x120a`) was verified separately (2026-12-16): after a
 factory button reset, OpenMouse wrote a key-combination payload and button
 record, uploaded a macro and bound it with a loop count, and switched

@@ -341,7 +341,7 @@ test("R1 receiver pairing sends the verified R1 SE+ identity", async () => {
   const fake = device(0xf58e, "VXE Mouse 1K Dongle");
   Object.assign(fake, { vendorId: 0x3554 });
   const transport = fake as unknown as FakeAtkDevice;
-  transport.replies = [reply(0x10, 0, [0x02, 0x20]), reply(0x05, 0, [])];
+  transport.replies = [reply(0x05, 0, [])];
 
   await new AtkHidClient(fake).startR1ReceiverPairing(0x02, 0x20);
 
@@ -363,6 +363,20 @@ test("A9 Air dongle pairing sends the captured wildcard request", async () => {
   // ATK HUB sends CID/MID 0,0 on the A9 Air's 8K dongle (captured), not 1,21.
   assert.deepEqual([...request!.subarray(0, 8)], [0x05, 0, 0, 0, 2, 0, 0, 0]);
   assert.equal(sumFrame(8, request!), 0x55);
+});
+
+test("a fresh A9 Air dongle with no paired mouse can still open a pairing window", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  const transport = fake as unknown as FakeAtkDevice;
+  // No reply to the CID/MID handshake: a replacement receiver has no mouse.
+  transport.identifyFailures = 99;
+  transport.replies = [];
+
+  await new AtkHidClient(fake).startR1ReceiverPairing(0, 0);
+
+  const request = transport.sent.find(({ data }) => data[0] === 0x05)?.data;
+  assert.ok(request, "the wildcard pair request is sent without a paired mouse");
+  assert.deepEqual([...request!.subarray(0, 8)], [0x05, 0, 0, 0, 2, 0, 0, 0]);
 });
 
 test("pairing is refused on receivers other than the A9 Air and R1 SE+", async () => {
