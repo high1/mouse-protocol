@@ -44,6 +44,7 @@ import {
   atkUnpackAtkR1MacroActions,
   atkPackButtonAssignment,
   atkPackSensorMode,
+  atkPackSensorModeInto,
   atkPackVxeR1LiveSetting,
   atkPackVxeR1PollingSetting,
   atkParseCompxFirmware,
@@ -544,6 +545,33 @@ test("F1 Ultimate sensor decode accepts the live row whose first pair varies", (
   assert.equal(atkDecodeSensorMode([1, 0x54, 6, 0x4f, 1, 0x54]), 1);
   assert.equal(atkDecodeSensorMode([1, 0x54, 6, 0x4f, 2, 0x53]), 2);
   assert.equal(atkDecodeSensorMode([0, 0x55, 0, 0x00, 1, 0x54]), null);
+});
+
+test("sensor decode accepts any sleep-mirror pair, rejects bad pair checksums", () => {
+  // Captured on the A9 Air (and F1 V3 Ultimate+): bytes 2-3 mirror the sleep
+  // units (6 = 1 min here, 3 = 30 s), so they are not a stable marker.
+  for (const mode of [0, 1, 2] as const) {
+    assert.equal(atkDecodeSensorMode([1, 0x54, 6, 0x4f, mode, 0x55 - mode]), mode);
+    assert.equal(atkDecodeSensorMode([1, 0x54, 3, 0x52, mode, 0x55 - mode]), mode);
+  }
+  assert.equal(atkDecodeSensorMode([1, 0x54, 30, 0x37, 2, 0x53]), 2);
+  assert.equal(atkDecodeSensorMode([1, 0x00, 6, 0x4f, 1, 0x54]), null);
+  assert.equal(atkDecodeSensorMode([1, 0x54, 6, 0x00, 1, 0x54]), null);
+});
+
+test("sensor mode packs into the row read from the device, preserving other pairs", () => {
+  assert.deepEqual(
+    atkPackSensorModeInto([1, 0x54, 6, 0x4f, 1, 0x54], 2),
+    [1, 0x54, 6, 0x4f, 2, 0x53],
+  );
+  assert.deepEqual(
+    atkPackSensorModeInto([0, 0x55, 6, 0x4f, 2, 0x53], 0),
+    [0, 0x55, 6, 0x4f, 0, 0x55],
+  );
+  assert.equal(atkPackSensorModeInto([1, 0x54, 6, 0x4f, 1, 0x54], 3), null);
+  assert.equal(atkPackSensorModeInto([1, 0x54, 6, 0x4f, 1, 0x54], 2.5), null);
+  assert.equal(atkPackSensorModeInto([1, 0x54, 6, 0x00, 1, 0x54], 2), null);
+  assert.equal(atkPackSensorModeInto([1, 0x54, 6], 2), null);
 });
 
 test("F1 Ultimate anti-mistouch pairs encode 10 ms units", () => {
