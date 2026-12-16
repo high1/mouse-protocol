@@ -1040,17 +1040,33 @@ export class AtkHidClient {
     };
   }
 
-  /** Start receiver pairing for one exact CID/MID; callers must poll telemetry for completion. */
+  /**
+   * Open a receiver pairing window. Callers then put the mouse into pairing
+   * mode and poll telemetry for completion. The R1 SE+ 1K receiver pairs one
+   * exact CID/MID; the A9 Air's 8K dongle takes a wildcard (0,0) request, as
+   * captured from ATK HUB (docs/atk-testing.md).
+   */
   async startR1ReceiverPairing(cid: number, mid: number): Promise<void> {
     await this.identify();
-    if (this.device.vendorId !== VENDOR_ID.vgn || this.device.productId !== VXE_R1_COMPX_RECEIVER_PID) {
-      throw new Error("R1 receiver pairing is available only through the verified VXE Mouse 1K Dongle.");
+    const a9Dongle = this.device.vendorId === VENDOR_ID.atk
+      && this.device.productId === ATK_A9_AIR_RECEIVER_PID && this.isA9Air();
+    const r1Dongle = this.device.vendorId === VENDOR_ID.vgn
+      && this.device.productId === VXE_R1_COMPX_RECEIVER_PID;
+    if (!a9Dongle && !r1Dongle) {
+      throw new Error("Receiver pairing is available only through a verified ATK or VXE receiver.");
     }
-    await this.exchange(
-      atkBuildReceiverPairRequest(cid, mid),
-      (frame) => frame[0] === ATK_COMPX_COMMAND.setWirelessDonglePair
-        && frame[1] === 0 && this.hasValidChecksum(frame),
-    );
+    const frame = atkBuildReceiverPairRequest(a9Dongle ? 0 : cid, a9Dongle ? 0 : mid);
+    if (a9Dongle) {
+      // HUB's capture shows only 0x06 status polls after this request and no
+      // echo; completion comes from telemetry, so don't wait for a reply.
+      await this.send(frame);
+    } else {
+      await this.exchange(
+        frame,
+        (reply) => reply[0] === ATK_COMPX_COMMAND.setWirelessDonglePair
+          && reply[1] === 0 && this.hasValidChecksum(reply),
+      );
+    }
   }
 
   /**

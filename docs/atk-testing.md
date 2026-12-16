@@ -461,3 +461,12 @@ readback; keyboard/multimedia/combination (Flame Key) actions beyond the
 shared action catalog, and macro slots, are not yet enabled: a sampled
 scan found no macro data onboard (`0x00e8`-`0x2000` erased, beyond that
 zero-filled), so macro support waits for a HUB-created macro capture.
+
+Receiver pairing (`captures/atk-a9-air/atk-a9-air-frames-pairing.json`):
+ATK HUB's Pair Now action sends the same command `0x05` as the R1 SE+, but
+with a length-2 wildcard payload (CID/MID `0,0`) on the `0x11d9` dongle —
+the A9 Air's 8K dongle pairs with whatever mouse is in its pairing window,
+unlike the R1 SE+ 1K receiver's exact `2,32` request. HUB then polls `0x06`
+for the pair result; the driver sends the frame without waiting for an echo
+(no input report was captured on this channel) and lets telemetry confirm
+completion.

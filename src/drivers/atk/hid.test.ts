@@ -351,6 +351,31 @@ test("R1 receiver pairing sends the verified R1 SE+ identity", async () => {
   assert.equal(sumFrame(8, request!), 0x55);
 });
 
+test("A9 Air dongle pairing sends the captured wildcard request", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  const transport = fake as unknown as FakeAtkDevice;
+  transport.replies = [reply(0x10, 0, [0x01, 0x15])];
+
+  await new AtkHidClient(fake).startR1ReceiverPairing(0x01, 0x15);
+
+  const request = transport.sent.find(({ data }) => data[0] === 0x05)?.data;
+  assert.ok(request);
+  // ATK HUB sends CID/MID 0,0 on the A9 Air's 8K dongle (captured), not 1,21.
+  assert.deepEqual([...request!.subarray(0, 8)], [0x05, 0, 0, 0, 2, 0, 0, 0]);
+  assert.equal(sumFrame(8, request!), 0x55);
+});
+
+test("pairing is refused on receivers other than the A9 Air and R1 SE+", async () => {
+  const fake = device(0x1278, "ATK F1 V3 dongle");
+  const transport = fake as unknown as FakeAtkDevice;
+  transport.replies = [reply(0x10, 0, [0x01, 0x3e])];
+  await assert.rejects(
+    new AtkHidClient(fake).startR1ReceiverPairing(0, 0),
+    /not available on this connection|only through a verified/,
+  );
+  assert.equal(transport.sent.some(({ data }) => data[0] === 0x05), false);
+});
+
 test("R1 inspection rejects unsuccessful and corrupt command replies", async () => {
   const failedProfile = device(0xf58f, "VXE R1SE+");
   Object.assign(failedProfile, { vendorId: 0x3554 });
