@@ -1470,31 +1470,33 @@ test("A9 Air shortcut records decode their payload into the mapping label", asyn
 });
 
 test("A9 Air writes a key combination payload then the shortcut record", async () => {
-  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
-  const payload = atkEncodeKeyComboPayload(0x01, 0x14);
-  const padded = [...payload, 0, 0, 0, 0, 0, 0];
-  (fake as unknown as FakeAtkDevice).replies = [
-    reply(0x10, 0x0000, [0x01, 0x15]),
-    reply(0x08, 0x0160, Array.from({ length: 10 }, () => 0xff)),
-    reply(0x08, 0x016a, Array.from({ length: 10 }, () => 0xff)),
-    reply(0x08, 0x0160, padded.slice(0, 10)),
-    reply(0x08, 0x016a, padded.slice(10, 20)),
-    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
-    reply(0x08, 0x0068, [...button(1, 4), ...button(5, 0)]),
-  ];
+  for (const { pid, name } of A9_AIR_TRANSPORTS) {
+    const fake = device(pid, name);
+    const payload = atkEncodeKeyComboPayload(0x01, 0x14);
+    const padded = [...payload, 0, 0, 0, 0, 0, 0];
+    (fake as unknown as FakeAtkDevice).replies = [
+      reply(0x10, 0x0000, [0x01, 0x15]),
+      reply(0x08, 0x0160, Array.from({ length: 10 }, () => 0xff)),
+      reply(0x08, 0x016a, Array.from({ length: 10 }, () => 0xff)),
+      reply(0x08, 0x0160, padded.slice(0, 10)),
+      reply(0x08, 0x016a, padded.slice(10, 20)),
+      reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+      reply(0x08, 0x0068, [...button(1, 4), ...button(5, 0)]),
+    ];
 
-  const assignment = await new AtkHidClient(fake).setAtkButtonComboAssignment(3, payload);
-  assert.equal(assignment.keyClass, ATK_BUTTON_CLASS.shortcut);
-  assert.equal(assignment.label, "Ctrl+Q");
-  const transport = fake as unknown as FakeAtkDevice;
-  const payloadWrites = transport.sent.filter(({ reportId, data }) =>
-    reportId === 8 && data[0] === 0x07 && data[2] === 0x01);
-  assert.equal(payloadWrites.length, 2, "payload written in two ten-byte chunks");
-  assert.deepEqual(Array.from(payloadWrites[0]!.data.subarray(5, 15)), padded.slice(0, 10));
-  assert.deepEqual(Array.from(payloadWrites[1]!.data.subarray(5, 15)), padded.slice(10, 20));
-  const recordWrite = transport.sent.find(({ reportId, data }) =>
-    reportId === 8 && data[0] === 0x07 && data[3] === 0x68);
-  assert.deepEqual(Array.from(recordWrite!.data.subarray(5, 13)), [...button(1, 4), ...button(5, 0)]);
+    const assignment = await new AtkHidClient(fake).setAtkButtonComboAssignment(3, payload);
+    assert.equal(assignment.keyClass, ATK_BUTTON_CLASS.shortcut);
+    assert.equal(assignment.label, "Ctrl+Q");
+    const transport = fake as unknown as FakeAtkDevice;
+    const payloadWrites = transport.sent.filter(({ reportId, data }) =>
+      reportId === 8 && data[0] === 0x07 && data[2] === 0x01);
+    assert.equal(payloadWrites.length, 2, "payload written in two ten-byte chunks");
+    assert.deepEqual(Array.from(payloadWrites[0]!.data.subarray(5, 15)), padded.slice(0, 10));
+    assert.deepEqual(Array.from(payloadWrites[1]!.data.subarray(5, 15)), padded.slice(10, 20));
+    const recordWrite = transport.sent.find(({ reportId, data }) =>
+      reportId === 8 && data[0] === 0x07 && data[3] === 0x68);
+    assert.deepEqual(Array.from(recordWrite!.data.subarray(5, 13)), [...button(1, 4), ...button(5, 0)]);
+  }
 });
 
 test("A9 Air writes a multimedia payload for Play/Pause", async () => {
@@ -1564,42 +1566,44 @@ const A9_OM_TEST_STEPS = [
 ] as const;
 
 test("A9 Air uploads a macro slot and binds loop-times in the record", async () => {
-  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
-  const table = atkPackAtkR1MacroTable(A9_OM_TEST_STEPS);
-  (fake as unknown as FakeAtkDevice).replies = [
-    reply(0x10, 0x0000, [0x01, 0x15]),
-    // The upload captures the slot first so a failed write can be undone.
-    reply(0x08, 0x0300, new Array<number>(10).fill(0)),
-    reply(0x08, 0x030a, new Array<number>(10).fill(0)),
-    reply(0x08, 0x0314, new Array<number>(10).fill(0)),
-    reply(0x08, 0x031e, new Array<number>(10).fill(0)),
-    reply(0x08, 0x0328, new Array<number>(10).fill(0)),
-    reply(0x08, 0x0332, new Array<number>(3).fill(0)),
-    // The uploaded payload is read back before the button is bound.
-    reply(0x08, 0x031f, table.slice(31, 41)),
-    reply(0x08, 0x0329, table.slice(41, 51)),
-    reply(0x08, 0x0333, table.slice(51, 53)),
-    reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
-    reply(0x08, 0x0068, [...button(1, 4), ...button(6, 0, 3)]),
-  ];
+  for (const { pid, name } of A9_AIR_TRANSPORTS) {
+    const fake = device(pid, name);
+    const table = atkPackAtkR1MacroTable(A9_OM_TEST_STEPS);
+    (fake as unknown as FakeAtkDevice).replies = [
+      reply(0x10, 0x0000, [0x01, 0x15]),
+      // The upload captures the slot first so a failed write can be undone.
+      reply(0x08, 0x0300, new Array<number>(10).fill(0)),
+      reply(0x08, 0x030a, new Array<number>(10).fill(0)),
+      reply(0x08, 0x0314, new Array<number>(10).fill(0)),
+      reply(0x08, 0x031e, new Array<number>(10).fill(0)),
+      reply(0x08, 0x0328, new Array<number>(10).fill(0)),
+      reply(0x08, 0x0332, new Array<number>(3).fill(0)),
+      // The uploaded payload is read back before the button is bound.
+      reply(0x08, 0x031f, table.slice(31, 41)),
+      reply(0x08, 0x0329, table.slice(41, 51)),
+      reply(0x08, 0x0333, table.slice(51, 53)),
+      reply(0x08, 0x0068, [...button(1, 4), ...button(1, 8)]),
+      reply(0x08, 0x0068, [...button(1, 4), ...button(6, 0, 3)]),
+    ];
 
-  await new AtkHidClient(fake).setR1ButtonMacro(3, A9_OM_TEST_STEPS, {
-    startType: ATK_R1_MACRO_START_TYPES.loopCount,
-    runCount: 3,
-    macroId: 0,
-  });
+    await new AtkHidClient(fake).setR1ButtonMacro(3, A9_OM_TEST_STEPS, {
+      startType: ATK_R1_MACRO_START_TYPES.loopCount,
+      runCount: 3,
+      macroId: 0,
+    });
 
-  const writes = (fake as unknown as FakeAtkDevice).sent.filter(({ data }) => data[0] === 0x07);
-  const macroWrites = writes.filter(({ data }) => data[2] === 0x03);
-  assert.equal(macroWrites.length, 6, "slot written in ten-byte chunks");
-  const uploaded = macroWrites.flatMap(({ data }) => Array.from(data.subarray(5, 5 + data[4]!)));
-  assert.deepEqual(uploaded, table);
-  const bind = writes.find(({ data }) => data[2] === 0x00 && data[3] === 0x68);
-  assert.ok(bind);
-  assert.deepEqual(
-    Array.from(bind!.data.subarray(5, 13)),
-    [...button(1, 4), ...button(6, 0, 3)],
-  );
+    const writes = (fake as unknown as FakeAtkDevice).sent.filter(({ data }) => data[0] === 0x07);
+    const macroWrites = writes.filter(({ data }) => data[2] === 0x03);
+    assert.equal(macroWrites.length, 6, "slot written in ten-byte chunks");
+    const uploaded = macroWrites.flatMap(({ data }) => Array.from(data.subarray(5, 5 + data[4]!)));
+    assert.deepEqual(uploaded, table);
+    const bind = writes.find(({ data }) => data[2] === 0x00 && data[3] === 0x68);
+    assert.ok(bind);
+    assert.deepEqual(
+      Array.from(bind!.data.subarray(5, 13)),
+      [...button(1, 4), ...button(6, 0, 3)],
+    );
+  }
 });
 
 test("A9 Air binds an existing macro slot without rewriting it", async () => {
