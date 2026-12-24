@@ -492,3 +492,87 @@ The owner confirms the sensor is PAW3950 Ultra, matching the vendor
 catalogue label for PID 1263 (CID/MID 2,13; the PAW3395Ultra sibling is
 PID 0x1224 at 2,4). The profile uses the PAW3950 Ultra range: 10 to
 42,000 DPI, stepped 10 below 10,000, 50 to 30,000 and 100 above.
+
+## ATK F1 V3 Ultimate+
+
+The F1 V3 Ultimate+ ships with a `373b:1278` "Wireless mouse 8k dongle-L"
+and a wired `373b:12a7` mouse. Alongside the vendor HUB pages both expose
+`ff02:0002` with input/output report 8, the same 16-byte 0x55-framed config
+channel used by the R1 SE+ receiver. CID/MID command `0x10` reported `1,62`
+over both paths, which resolves the mouse to the catalog's F1 V3 Ultimate+
+profile; the settings themselves use the generic ATK config map, not the R1
+live-settings row. Mouse firmware was 2.02.
+
+OpenMouse's hardware test confirmed that the dongle answers the read-only
+receiver telemetry: command `0x03` reported the mouse online. The driver
+sends no pairing command, so reading telemetry never starts a pairing
+session. Battery, polling (2000 Hz), lift-off, DPI stages and the flash
+write round-trips all read back; polling-rate sampling at 2000 Hz was
+skipped by the test.
+
+The mouse reported three enabled DPI stages (400, 800 and 1600) and stage 2
+as active, matching ATK HUB's three DPI slots. OpenMouse publishes them
+with a stage editor (up to 8 stages, as ATK HUB offers) instead of the
+generic four-preset grid, and hides the Single DPI view on this mouse.
+Stage-value and stage-count writes are confirmed by readback: a fourth
+stage (1600) added in OpenMouse shows up in ATK HUB's DPI page alongside
+the edited third stage.
+
+### F1 V3 Ultimate+ HUB frame captures (2026-12-14)
+
+CID/MID `1,62` is a hand-verified product (`PAW3955Master`), so the
+generic-protocol unverified note does not apply to it; the `1,63`/`1,64`
+catalog twins (`0x12a8`/`0x12a9`) remain catalog-only. Outgoing frames from
+ATK HUB were captured with a WebHID `sendReport` hook over the dongle
+(mouse FW 2.02) — see
+`captures/atk-f1-v3-ultimate-plus/atk-f1-v3-hub-frames.json` (85 outgoing
+frames, all checksums valid), and over USB with the same hook — see
+`captures/atk-f1-v3-ultimate-plus/atk-f1-v3-wired-hub-frames.json`. Findings,
+per HUB page:
+
+- **Sensor Sampling Rate:** the `0x00b5` row is `[01 54] [sleep units]
+  [mode]` — bytes 2–3 are not a stable marker but a mirror of the sleep
+  timeout (30 s → `03 52`, 1 min → `06 4f`, …, 30 min → `b4 a1`), rewritten
+  on every sleep change alongside the advanced row. Sensor-mode decode
+  validates the pair checksums instead of requiring one pair value (the
+  F1 Ultimate 2.0's `06 4f` was its then-current 60 s sleep), and the setter
+  patches only the mode pair of the row read from the device.
+- **Dongle Light Effect:** cmd `0x14` with mode 0–3 at byte 5 — identical to
+  the F1 Ultimate 2.0 frame. HUB omits this section when wired (the LED is
+  on the receiver), so the driver gates dongle light to wireless transports.
+- **Ultra Long Range Mode:** cmd `0x16` set with the enabled flag at byte 5 —
+  identical to the R1 path. The capture holds no read reply (the hook missed
+  input reports), but the `0x17` read was validated in the OpenMouse hardware
+  round-trip below — the toggle populates and confirms state; an unreadable
+  reply would leave the field unset.
+- **Parameter Settings:** Movement Synchronization (advanced byte 2),
+  Straight-Line Correction (byte 6), Ripple Correction (byte 8), debounce
+  (byte 0, direct ms over HUB's `0,1,2,4,8,15,20` list) and sleep (byte 4,
+  10 s units over `30 s,1,2,3,5,20,25,30 min`) all use the generic advanced
+  row. OpenMouse's sleep setter mirrors the units into the sensor row on the
+  F1 V3 like HUB does (best-effort; the advanced row is authoritative for
+  reads). The mirror is not applied to the F1 Ultimate 2.0, whose bytes 2–3
+  meaning has not been captured.
+- **BHOP scroll anti-mistouch:** system-row bytes 6–7 in 10 ms units,
+  nonzero = on — identical to the F1 Ultimate 2.0 encoding.
+- **DPI Quick Toggle:** system-row bytes 8–9, `80 d5` = on / `00 55` = off.
+  Exposed as `atkDpiToggleEnabled` on the F1 V3 Ultimate+ only (placement
+  unverified on the F1 Ultimate 2.0). Hardware-verified: toggling it in
+  OpenMouse is reflected in HUB, and with it on, holding Forward+Backward
+  cycles the DPI stage — performed while the HUB page is focused, the change
+  appears in OpenMouse on return. (Holding the combo while the OpenMouse
+  page itself is focused does not trigger the cycle.)
+
+These frames validate the wire format, and every setting above was then
+toggled in OpenMouse and confirmed back in ATK HUB on the same hardware
+(sensor mode, dongle light, long-range, straight-line/movement-sync/ripple,
+debounce, sleep, anti-mistouch, DPI stages).
+
+The wired capture is every frame-identical to the wireless one — sensor
+row, polling codes (full 125–8K sweep), advanced row, long-range `0x16`,
+DPI toggle, sleep mirror, anti-mistouch. Differences are only in what HUB
+offers: polling and sensor-mode lists are the same, Ultra Long Range is
+present wired, but the Dongle Light Effect section is absent. The wired
+hardware round-trip was run the same way: settings toggled in OpenMouse
+over USB are confirmed back in ATK HUB, and the dongle-light card is
+correctly absent in OpenMouse's Advanced tab when wired.
