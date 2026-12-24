@@ -23,6 +23,7 @@ import {
   ATK_ANTI_MISTOUCH_MAX_MS,
   ATK_A9_ANTI_MISTOUCH_MAX_MS,
   ATK_ANTI_MISTOUCH_OFFSET,
+  ATK_DPI_TOGGLE_OFFSET,
   ATK_VXE_R1_ANGLE_SELECTOR,
   ATK_VXE_R1_DEBOUNCE_SELECTOR,
   ATK_VXE_R1_LOD_SELECTOR,
@@ -37,6 +38,8 @@ import {
   atkBuildSetCurrentProfile,
   atkBuildDongleLight,
   atkDecodeAntiMistouch,
+  atkDecodeDpiToggle,
+  atkPackDpiToggle,
   atkDecodeDongleLightMode,
   atkDecodeLiftOff,
   atkDecodeSensorMode,
@@ -341,9 +344,13 @@ export class AtkHidClient {
     return this.isA9Ultimate() && this.isWireless();
   }
 
-  /** Dongle LED control: existing F1 Ultimate support plus the A9 Ultimate receiver. */
+  /**
+   * Dongle LED control: F1 Ultimate family plus the A9 Ultimate receiver.
+   * The family gate is wireless-only (the LED lives on the receiver; HUB
+   * omits the section when wired), the A9 path keeps its receiver gate.
+   */
   private supportsDongleLight(): boolean {
-    return this.isF1Ultimate() || this.usesA9UltimateReceiverTelemetry();
+    return (this.isF1UltimateFamily() && this.isWireless()) || this.usesA9UltimateReceiverTelemetry();
   }
 
   /** A9 Ultimate reads dongle lighting over its receiver; other models keep their old status. */
@@ -557,6 +564,7 @@ export class AtkHidClient {
       atkSensorMode: f1Extras?.sensorMode ?? null,
       atkAntiMistouchMs: f1Extras?.antiMistouchMs ?? null,
       atkDongleLight: dongleLight,
+      atkDpiToggleEnabled: f1Extras?.dpiToggleEnabled ?? null,
       dpiLedMode: extras?.dpiLedMode,
       dpiLedBrightness: extras?.dpiLedBrightness,
       dpiLedSpeed: extras?.dpiLedSpeed,
@@ -1557,7 +1565,11 @@ export class AtkHidClient {
 
     const receiver = this.usesVerifiedR1ProMaxReceiverTransport();
     const a9Receiver = this.isA9Ultimate() && this.isWireless();
-    if (!this.usesVerifiedR1WiredTransport() && !receiver && !a9Receiver) {
+    // The F1 V3 Ultimate+ 8K dongle sends the same 0x16 set frame (captured
+    // from HUB) over the generic send-only transport; confirmation is the
+    // 0x17 readback below, as on the wired R1 path. HUB offers the toggle
+    // wired as well, and the setting persists across transports.
+    if (!this.usesVerifiedR1WiredTransport() && !receiver && !a9Receiver && !this.isF1V3UltimatePlus()) {
       throw new Error("Long-range mode is not available on this connection.");
     }
 
@@ -1616,13 +1628,15 @@ export class AtkHidClient {
   }
 
   /**
-   * Sensor mode (@0x00b5) and anti-mistouch (system row bytes 6-7), read
-   * independently so one unreadable row never hides the other. Shared by F1
-   * Ultimate and the A9 Ultimate.
+   * Sensor mode (@0x00b5), anti-mistouch (system row bytes 6-7) and the DPI
+   * quick toggle (system row bytes 8-9, F1 V3 only — captured on 1,62;
+   * unverified on the 1,8), read independently so one unreadable row never
+   * hides the others. Shared by F1 Ultimate and the A9 Ultimate.
    */
   private async readF1Extras(): Promise<{
     sensorMode: number | null;
     antiMistouchMs: number | null;
+    dpiToggleEnabled: boolean | null;
   }> {
     const performance = await this.read(ATK_SENSOR_PERFORMANCE_REGISTER, 6).catch(() => null);
     const system = await this.read(REGISTER.system, 10).catch(() => null);
@@ -1632,6 +1646,12 @@ export class AtkHidClient {
         ? atkDecodeAntiMistouch(
           system[ATK_ANTI_MISTOUCH_OFFSET]!,
           system[ATK_ANTI_MISTOUCH_OFFSET + 1]!,
+        )
+        : null,
+      dpiToggleEnabled: system && this.isF1V3UltimatePlus()
+        ? atkDecodeDpiToggle(
+          system[ATK_DPI_TOGGLE_OFFSET]!,
+          system[ATK_DPI_TOGGLE_OFFSET + 1]!,
         )
         : null,
     };
@@ -1697,11 +1717,11 @@ export class AtkHidClient {
 
   /**
    * Write the anti-mistouch window (0 = off) as one scalar pair inside the
-   * complete 10-byte system row; F1 Ultimate and A9 Ultimate.
+   * complete 10-byte system row; F1 Ultimate family and A9 Ultimate.
    */
   async setAntiMistouchMs(milliseconds: number): Promise<number> {
     await this.identify();
-    if (!this.isF1Ultimate() && !this.isA9Ultimate()) {
+    if (!this.isF1UltimateFamily() && !this.isA9Ultimate()) {
       throw new Error("Anti-mistouch is not available on this connection.");
     }
     const maxMs = this.isA9Ultimate() ? ATK_A9_ANTI_MISTOUCH_MAX_MS : ATK_ANTI_MISTOUCH_MAX_MS;
@@ -1731,6 +1751,40 @@ export class AtkHidClient {
     }
     this.patch({ atkAntiMistouchMs: confirmed });
     if (this.isA9Ultimate()) await this.commitA9Settings();
+    return confirmed;
+  }
+
+  /**
+   * Enable/disable the DPI quick toggle (hold Forward + Backward for 3 s to
+   * cycle DPI) as one scalar pair inside the complete 10-byte system row;
+   * F1 V3 Ultimate+ only (placement captured on 1,62).
+   */
+  async setAtkDpiToggleEnabled(enabled: boolean): Promise<boolean> {
+    await this.identify();
+    if (!this.isF1V3UltimatePlus()) {
+      throw new Error("The DPI quick toggle is not available on this connection.");
+    }
+    let reread: Uint8Array;
+    try {
+      reread = await this.run(async () => {
+        const system = Array.from(await this.readUnqueued(REGISTER.system, 10));
+        system.splice(ATK_DPI_TOGGLE_OFFSET, 2, ...atkPackDpiToggle(enabled));
+        await this.writeUnqueued(REGISTER.system, system);
+        return await this.readUnqueued(REGISTER.system, 10);
+      });
+    } catch (error) {
+      this.lastStatus = null;
+      throw error;
+    }
+    const confirmed = atkDecodeDpiToggle(
+      reread[ATK_DPI_TOGGLE_OFFSET]!,
+      reread[ATK_DPI_TOGGLE_OFFSET + 1]!,
+    );
+    if (confirmed !== enabled) {
+      this.lastStatus = null;
+      throw new Error(`The mouse left the DPI quick toggle ${confirmed ? "on" : "off"} instead of ${enabled ? "on" : "off"}.`);
+    }
+    this.patch({ atkDpiToggleEnabled: confirmed });
     return confirmed;
   }
 
@@ -1806,7 +1860,7 @@ export class AtkHidClient {
         throw new Error(`The mouse kept dongle light mode ${confirmed} instead of ${mode}.`);
       }
     }
-    if (this.isF1Ultimate()) this.dongleLightCache = mode;
+    if (this.isF1UltimateFamily()) this.dongleLightCache = mode;
     this.patch({ atkDongleLight: mode });
     return mode;
   }

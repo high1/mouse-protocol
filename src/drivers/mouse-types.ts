@@ -425,6 +425,12 @@ export interface MouseStatus {
    */
   atkDongleLight?: number | null;
   /**
+   * DPI quick toggle (hold Forward + Backward for 3 s to cycle DPI), stored
+   * at system-row bytes 8-9 as 128 = on / 0 = off. Null until read; undefined
+   * on drivers without the field. Verified on the ATK F1 V3 Ultimate+ only.
+   */
+  atkDpiToggleEnabled?: boolean | null;
+  /**
    * Vendor catalog capability flags for ATK/VXE mice (e.g. noBottomButton,
    * noAthleticsMax, supportDpiToggle). Undefined when the model is unlisted.
    */

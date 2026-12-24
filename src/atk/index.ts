@@ -1128,6 +1128,28 @@ export function atkPackAntiMistouch(milliseconds: number): number[] | null {
   return [units, (CHECKSUM_TOTAL - units) & 0xff];
 }
 
+/**
+ * DPI quick toggle (hold Forward + Backward for 3 s to cycle DPI) lives in
+ * the system row at `0x0000`, bytes 8-9. Captured on the F1 V3 Ultimate+
+ * (2026-12-14): the pair is `[0x80, 0xd5]` when enabled and `[0x00, 0x55]`
+ * when disabled — the only pair that changed across the toggle.
+ */
+export const ATK_DPI_TOGGLE_OFFSET = 8;
+
+/** Build the value/checksum pair for the DPI quick toggle. */
+export function atkPackDpiToggle(enabled: boolean): number[] {
+  const value = enabled ? 0x80 : 0x00;
+  return [value, (CHECKSUM_TOTAL - value) & 0xff];
+}
+
+/** Decode a DPI quick toggle pair, or null when invalid. */
+export function atkDecodeDpiToggle(value: number, checksum: number): boolean | null {
+  if (((value + checksum) & 0xff) !== CHECKSUM_TOTAL) return null;
+  if (value === 0x80) return true;
+  if (value === 0x00) return false;
+  return null;
+}
+
 /** Decode an anti-mistouch pair to milliseconds, or null when invalid. */
 export function atkDecodeAntiMistouch(value: number, checksum: number): number | null {
   if (((value + checksum) & 0xff) !== CHECKSUM_TOTAL) return null;
