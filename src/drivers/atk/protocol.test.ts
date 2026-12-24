@@ -46,6 +46,8 @@ import {
   atkPackButtonAssignment,
   atkPackSensorMode,
   atkPackSensorModeInto,
+  atkDecodeDpiToggle,
+  atkPackDpiToggle,
   atkPackVxeR1LiveSetting,
   atkPackVxeR1PollingSetting,
   atkParseCompxFirmware,
@@ -592,6 +594,15 @@ test("F1 sensor mode packs into the row read from the device, preserving other p
   assert.equal(atkPackSensorModeInto([1, 0x54, 3, 0x52, 1, 0x54], 2.5), null);
   assert.equal(atkPackSensorModeInto([1, 0x54, 3, 0x00, 1, 0x54], 2), null);
   assert.equal(atkPackSensorModeInto([1, 0x54, 3], 2), null);
+});
+
+test("F1 V3 DPI quick toggle pairs encode the captured 128/0 values", () => {
+  assert.deepEqual(atkPackDpiToggle(true), [0x80, 0xd5]);
+  assert.deepEqual(atkPackDpiToggle(false), [0x00, 0x55]);
+  assert.equal(atkDecodeDpiToggle(0x80, 0xd5), true);
+  assert.equal(atkDecodeDpiToggle(0x00, 0x55), false);
+  assert.equal(atkDecodeDpiToggle(0x01, 0x54), null, "other scalar values are not the toggle");
+  assert.equal(atkDecodeDpiToggle(0x80, 0x00), null);
 });
 
 test("F1 Ultimate anti-mistouch pairs encode 10 ms units", () => {

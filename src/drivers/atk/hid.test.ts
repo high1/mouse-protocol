@@ -413,6 +413,7 @@ test("F1 V3 dongle publishes its real DPI stages instead of generic presets", as
   assert.equal(status.ui?.hideSingleDpi, true);
   assert.equal(status.atkSensorMode, 1);
   assert.equal(status.atkAntiMistouchMs, 0);
+  assert.equal(status.atkDpiToggleEnabled, true);
   assert.equal(status.longRangeMode, false);
   assert.equal(status.angleSnapping, false, "straight-line follows the advanced flag, not the angle group");
   assert.equal(status.debounceMs, 8);
@@ -451,6 +452,7 @@ test("F1 V3 wired (0x12a7) publishes the same supported status over ff02", async
   assert.deepEqual(status.dpiStages, [400, 800, 1200]);
   assert.equal(status.atkSensorMode, 1);
   assert.equal(status.atkAntiMistouchMs, 0);
+  assert.equal(status.atkDpiToggleEnabled, true);
   assert.equal(status.longRangeMode, false);
   assert.equal(status.atkReceiver, undefined);
 });
@@ -1428,6 +1430,7 @@ test("the F1 Ultimate 2.0 identity names the mouse, not its receiver", async () 
   assert.equal(status.atkSensorMode, 1);
   assert.equal(status.atkAntiMistouchMs, 0);
   assert.equal(status.atkDongleLight, null);
+  assert.equal(status.atkDpiToggleEnabled, null, "DPI quick toggle is F1 V3-only until captured on the 1,8");
   assert.deepEqual(status.liftOffScale, {
     value: 4, min: 1, max: 11, millimetres: 1, minMillimetres: 0.7, maxMillimetres: 1.7,
   });
@@ -2507,6 +2510,129 @@ test("non-F1 ATK mice reject the F1-only setters", async () => {
   await assert.rejects(client.setAtkSensorMode(1), /not available on this connection/);
   await assert.rejects(client.setAntiMistouchMs(100), /not available on this connection/);
   await assert.rejects(client.setDongleLight(2), /not available on this connection/);
+  await assert.rejects(client.setAtkDpiToggleEnabled(true), /not available on this connection/);
+});
+
+test("F1 V3 wired rejects dongle light but writes sensor mode and long-range", async () => {
+  const dongleFake = device(0x12a7, "ATK F1 V3 ULTIMATE+");
+  (dongleFake as unknown as FakeAtkDevice).replies = [reply(0x10, 0x0000, [0x01, 0x3e])];
+  await assert.rejects(
+    new AtkHidClient(dongleFake).setDongleLight(2),
+    /not available on this connection/,
+  );
+
+  const sensorFake = device(0x12a7, "ATK F1 V3 ULTIMATE+");
+  (sensorFake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x3e]),
+    reply(0x08, 0x00b5, [0x01, 0x54, 0x03, 0x52, 0x01, 0x54]),
+    reply(0x08, 0x00b5, [0x01, 0x54, 0x03, 0x52, 0x00, 0x55]),
+  ];
+  assert.equal(await new AtkHidClient(sensorFake).setAtkSensorMode(0), 0);
+  assert.deepEqual(
+    Array.from(wrote(sensorFake).subarray(5, 11)),
+    [0x01, 0x54, 0x03, 0x52, 0x00, 0x55],
+  );
+
+  const rangeFake = device(0x12a7, "ATK F1 V3 ULTIMATE+");
+  const rangeTransport = rangeFake as unknown as FakeAtkDevice;
+  rangeTransport.ignoredCommands.add(0x16);
+  rangeTransport.replies = [
+    reply(0x10, 0x0000, [0x01, 0x3e]),
+    reply(0x17, 0x0000, [0x01]),
+  ];
+  assert.equal(await new AtkHidClient(rangeFake).setLongRangeMode(true), true);
+  const sent = rangeTransport.sent.find(({ data }) => data[0] === 0x16);
+  assert.deepEqual([...sent!.data.subarray(0, 6)], [0x16, 0, 0, 0, 10, 1]);
+});
+
+test("F1 V3 setAntiMistouchMs patches the captured system row pair", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  const before = [0x10, 0x45, 0x03, 0x52, 0x01, 0x54, 0x00, 0x55, 0x80, 0xd5];
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x3e]),
+    reply(0x08, 0x0000, before),
+    reply(0x08, 0x0000, [...before.slice(0, 6), 0x0a, 0x4b, 0x80, 0xd5]),
+  ];
+
+  assert.equal(await new AtkHidClient(fake).setAntiMistouchMs(100), 100);
+  assert.deepEqual(Array.from(wrote(fake).subarray(5, 15)).slice(6, 8), [10, 75]);
+});
+
+test("F1 V3 setAtkDpiToggleEnabled patches system-row bytes 8-9", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  const before = [0x10, 0x45, 0x03, 0x52, 0x01, 0x54, 0x00, 0x55, 0x80, 0xd5];
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x3e]),
+    reply(0x08, 0x0000, before),
+    reply(0x08, 0x0000, [...before.slice(0, 8), 0x00, 0x55]),
+  ];
+
+  assert.equal(await new AtkHidClient(fake).setAtkDpiToggleEnabled(false), false);
+  assert.deepEqual(
+    Array.from(wrote(fake).subarray(5, 15)),
+    [...before.slice(0, 8), 0x00, 0x55],
+    "only the toggle pair changes in the captured system row",
+  );
+});
+
+test("F1 V3 setDongleLight sends the captured 0x14 frame", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [reply(0x10, 0x0000, [0x01, 0x3e])];
+  const client = new AtkHidClient(fake);
+
+  assert.equal(await client.setDongleLight(3), 3);
+  const sent = (fake as unknown as FakeAtkDevice).sent.at(-1)!;
+  assert.deepEqual([...sent.data.subarray(0, 6)], [0x14, 0, 0, 0, 10, 3]);
+  await assert.rejects(client.setDongleLight(4), /between 0 and 3/);
+});
+
+test("F1 V3 setAngleSnapping writes the advanced straight-line flag", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  const before = [0x00, 0x55, 0x00, 0x55, 0x03, 0x52, 0x00, 0x55, 0x00, 0x55];
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x3e]),
+    reply(0x08, 0x00a9, before),
+    reply(0x08, 0x00a9, [...before.slice(0, 6), 0x01, 0x54, 0x00, 0x55]),
+  ];
+
+  assert.equal(await new AtkHidClient(fake).setAngleSnapping(true), true);
+  assert.deepEqual(Array.from(wrote(fake).subarray(5, 15)).slice(6, 8), [1, 84]);
+});
+
+test("F1 V3 setLongRangeMode sends 0x16 and confirms via the 0x17 read", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  const transport = fake as unknown as FakeAtkDevice;
+  transport.ignoredCommands.add(0x16);
+  transport.replies = [
+    reply(0x10, 0x0000, [0x01, 0x3e]),
+    reply(0x17, 0x0000, [0x01]),
+  ];
+
+  assert.equal(await new AtkHidClient(fake).setLongRangeMode(true), true);
+  const sent = transport.sent.find(({ data }) => data[0] === 0x16);
+  assert.ok(sent, "expected the captured set-long-range frame");
+  assert.deepEqual([...sent!.data.subarray(0, 6)], [0x16, 0, 0, 0, 10, 1]);
+});
+
+test("F1 V3 rejects debounce and sleep values outside the HUB lists before writing", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [reply(0x10, 0x0000, [0x01, 0x3e])];
+  const client = new AtkHidClient(fake);
+
+  await assert.rejects(client.setDebounceTime(3), /does not support/);
+  await assert.rejects(client.setSleepTimeout(600), /does not support/);
+  assert.equal(
+    (fake as unknown as FakeAtkDevice).sent.some(({ data }) => data[0] === 0x07),
+    false,
+  );
+});
+
+test("the 1,63 catalog twin stays outside the F1 V3 DPI-toggle scope", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [reply(0x10, 0, [0x01, 0x3f])]; // CID/MID 1,63
+  const client = new AtkHidClient(fake);
+
+  await assert.rejects(client.setAtkDpiToggleEnabled(false), /not available on this connection/);
 });
 
 test("F1 Ultimate angle snapping follows the straight-line flag, not the angle group", async () => {
