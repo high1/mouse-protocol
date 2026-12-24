@@ -96,11 +96,17 @@ const VXE_R1_COMPX_MOUSE_PID = 0xf58f;
 // ATK HUB's generic "NK Mouse Dongle" / "NK mouse NANO dongle" NearLink
 // receivers (0x10c9 and 0x133f, used by A9 NearLink and VXE R1 SE+ HyperCore).
 const NEARLINK_RECEIVER_PIDS: ReadonlySet<number> = new Set([0x10c9, 0x133f]);
+// "Wireless mouse 8k dongle-L" for the F1 V3 family: the same 16-byte WE
+// frames on 0xff02:0x02 as the R1 telemetry transport, but a generic
+// settings map.
+const ATK_F1_V3_8K_RECEIVER_PID = 0x1278;
 // Known ATK receivers under VID 0x373b: VXE R1 1K dongle (0x1085),
-// MAD 8K Dongle (0x1040, paired with MAD R / MAD R Major+), and NearLink dongles.
+// MAD 8K Dongle (0x1040, paired with MAD R / MAD R Major+), F1 V3 8K dongle
+// (0x1278), and NearLink dongles.
 const ATK_RECEIVER_PIDS: ReadonlySet<number> = new Set([
   VXE_R1_RECEIVER_PID,
   0x1040,
+  ATK_F1_V3_8K_RECEIVER_PID,
   ...NEARLINK_RECEIVER_PIDS,
 ]);
 const R1_SETTINGS_LENGTH = 4;
@@ -312,12 +318,17 @@ export class AtkHidClient {
    * 0x00bd angle row, which newer firmware uses for rotation instead.
    */
   private usesAdvancedStraightLine(): boolean {
-    return this.isR1() || this.sharesR1Settings() || this.isF1Ultimate() || this.isA9Ultimate();
+    return this.isR1() || this.sharesR1Settings() || this.isF1UltimateFamily() || this.isA9Ultimate();
   }
 
   /** ATK A9 Ultimate (CID 1, MID 3): PAW3950Ultra with the newer 0xff02 row layout. */
   private isA9Ultimate(): boolean {
     return this.product === ATK_PRODUCTS["1,3"];
+  }
+
+  /** ATK F1 V3 Ultimate+ (CID 1, MID 62): PAW3955Master on the 0x1278 8K dongle. */
+  private isF1V3UltimatePlus(): boolean {
+    return this.product === ATK_PRODUCTS["1,62"];
   }
 
   /**
@@ -341,9 +352,14 @@ export class AtkHidClient {
     return await this.readDongleLight().catch(() => null);
   }
 
-  /** ATK HUB's wired-R1 debounce and sleep lists, and straight-line correction at advanced offset 6. */
+  /**
+   * ATK HUB's wired-R1 debounce and sleep lists, and straight-line correction
+   * at advanced offset 6. The F1 V3 Ultimate+ exposes the same lists (its
+   * capture shows the identical option sets); the F1 Ultimate 2.0 keeps its
+   * contiguous debounce range, so only 1,62 joins this gate.
+   */
   private sharesR1Settings(): boolean {
-    return this.isX1ProMax() || this.isA9PlusNearlink();
+    return this.isX1ProMax() || this.isA9PlusNearlink() || this.isF1V3UltimatePlus();
   }
 
   getSleepOptions(): readonly number[] {
@@ -351,7 +367,7 @@ export class AtkHidClient {
   }
 
   getDebounceMaxMs(): number {
-    return this.isR1() || this.sharesR1Settings() || this.isF1Ultimate() || this.isA9Ultimate()
+    return this.isR1() || this.sharesR1Settings() || this.isF1UltimateFamily() || this.isA9Ultimate()
       ? R1_DEBOUNCE_MAX_MS
       : DEBOUNCE_MAX_MS;
   }
@@ -424,8 +440,15 @@ export class AtkHidClient {
     const firmware = await this.readFirmware();
     const liftOffDistance = await this.read(REGISTER.liftOffDistance, 2);
     const advanced = await this.read(REGISTER.advanced, ADVANCED_LENGTH);
-    const f1Extras = this.isF1Ultimate() || this.isA9Ultimate()
+    const f1Extras = this.isF1UltimateFamily() || this.isA9Ultimate()
       ? await this.readF1Extras().catch(() => null)
+      : null;
+    // F1 V3 long-range state over the same 0x17 read the R1 path uses;
+    // an unreadable reply leaves the field unset so the card stays hidden.
+    // HUB offers the toggle wired as well (captured), and the setting
+    // persists across transports.
+    const f1LongRangeMode = this.isF1V3UltimatePlus()
+      ? await this.readLongRangeMode().catch(() => null)
       : null;
     const angle = await this.read(REGISTER.angle, ANGLE_LENGTH).catch(() => null);
     const r1Extras = this.usesR1ProMaxUiTransport()
@@ -440,7 +463,7 @@ export class AtkHidClient {
     const a9PerformanceMode = this.isA9PlusNearlink()
       ? await this.readPerformanceMode()
       : undefined;
-    const receiver = this.usesR1LiveSettings() || this.usesA9UltimateReceiverTelemetry()
+    const receiver = this.supportsReceiverTelemetry()
       ? await this.readR1ReceiverInfo().catch(() => null)
       : null;
     const dongleLight = await this.readA9DongleLight();
@@ -472,7 +495,7 @@ export class AtkHidClient {
         // Only the transports whose stage writes are accepted get an editor:
         // the others reject `setDpiStageValue` outright, so offering a stage
         // list there would promise an edit the connection refuses.
-        dpiStageEditor: this.usesR1ProMaxUiTransport() || this.usesR1CompxReceiver() || this.isA9Ultimate() ? {
+        dpiStageEditor: this.usesR1ProMaxUiTransport() || this.usesR1CompxReceiver() || this.isA9Ultimate() || this.isF1V3UltimatePlus() ? {
           maxStages: R1_MAX_DPI_STAGES,
           // The gate above is the same set of transports `setDpiStageCount`
           // accepts, so a listed editor is always editable.
@@ -485,6 +508,10 @@ export class AtkHidClient {
           // the setter rejects. Supply the exact selectable values.
           ...(this.isA9Ultimate() ? { dpiValues: this.getDpiOptions() } : {}),
         } : undefined,
+        // The F1 V3 stage table is the only DPI representation HUB edits
+        // there (stages verified on hardware), so the Single view and its
+        // custom-value box have nothing to offer on this mouse.
+        hideSingleDpi: this.isF1V3UltimatePlus() ? true : undefined,
         // The catalog's noDpiRGB flag marks models without a body RGB zone;
         // the A9 Ultimate still reports a readable/writable 0x004c DPI-light
         // row (confirmed against ATK Control). Other models keep the flag.
@@ -525,7 +552,7 @@ export class AtkHidClient {
       rippleControl: advanced[8] === 1,
       // ATK HUB offers no performance-mode switch for the R1 Pro.
       performanceMode: this.isR1Pro() ? undefined : r1Extras?.performanceMode ?? a9PerformanceMode,
-      longRangeMode: r1Extras?.longRangeMode ?? a9Extras?.longRangeMode,
+      longRangeMode: r1Extras?.longRangeMode ?? a9Extras?.longRangeMode ?? f1LongRangeMode ?? undefined,
       atkSensorMode: f1Extras?.sensorMode ?? null,
       atkAntiMistouchMs: f1Extras?.antiMistouchMs ?? null,
       atkDongleLight: dongleLight,
@@ -1143,8 +1170,8 @@ export class AtkHidClient {
   async readR1ReceiverInfo(): Promise<NonNullable<MouseStatus["atkReceiver"]>> {
     await this.identify();
     const r1 = this.isR1() && this.usesR1LiveSettings();
-    if (!r1 && !this.usesA9UltimateReceiverTelemetry()) {
-      throw new Error("Receiver telemetry is available only through a supported wireless receiver.");
+    if (!this.supportsReceiverTelemetry()) {
+      throw new Error("Receiver telemetry is available only through a verified receiver transport.");
     }
     const onlineReply = await this.exchange(
       weBuildCmdPayload(ATK_COMPX_COMMAND.getWirelessMouseOnline),
@@ -1288,13 +1315,8 @@ export class AtkHidClient {
 
   async setDpiStageCount(count: number): Promise<number> {
     await this.identify();
-    if (
-      !this.usesVerifiedR1WiredTransport()
-      && !this.usesVerifiedR1ProMaxReceiverTransport()
-      && !this.usesR1CompxReceiver()
-      && !this.isA9Ultimate()
-    ) {
-      throw new Error("R1 DPI stage count editing is not available on this connection.");
+    if (!this.usesVerifiedStageCountTransport()) {
+      throw new Error("DPI stage count editing is not available on this connection.");
     }
     if (!Number.isInteger(count) || count < 1 || count > R1_MAX_DPI_STAGES) {
       throw new Error(`DPI stage count must be between 1 and ${R1_MAX_DPI_STAGES}.`);
@@ -1580,6 +1602,16 @@ export class AtkHidClient {
   /** F1 Ultimate 2.0 (CID 1, MID 8): the verified PAW3950Ultra transport. */
   private isF1Ultimate(): boolean {
     return this.product === ATK_PRODUCTS["1,8"];
+  }
+
+  /**
+   * F1 Ultimate family sharing the verified extras transport: the F1
+   * Ultimate 2.0 (CID 1, MID 8, PAW3950Ultra) and the F1 V3 Ultimate+
+   * (CID 1, MID 62, PAW3955Master), whose HUB frames were captured on
+   * 2026-12-14 and match the same rows/commands (see readF1Extras).
+   */
+  private isF1UltimateFamily(): boolean {
+    return this.isF1Ultimate() || this.isF1V3UltimatePlus();
   }
 
   /**
@@ -2411,7 +2443,7 @@ export class AtkHidClient {
   }
 
   private stageCount(system: Uint8Array): number {
-    const max = this.isR1() || this.isA9Ultimate() ? R1_MAX_DPI_STAGES : MAX_DPI_STAGES;
+    const max = this.isR1() || this.isA9Ultimate() || this.isF1V3UltimatePlus() || (this.supportsReceiverTelemetry() && !this.isR1()) ? R1_MAX_DPI_STAGES : MAX_DPI_STAGES;
     return Math.min(Math.max(system[2], 1), max);
   }
 
@@ -2648,6 +2680,34 @@ export class AtkHidClient {
     return this.isR1()
       && (this.device.productId === VXE_R1_RECEIVER_PID
         || (this.device.vendorId === VENDOR_ID.vgn && this.device.productId === VXE_R1_COMPX_RECEIVER_PID));
+  }
+
+  /**
+   * Receivers that answer the online / RF identity read. This is deliberately
+   * wider than `usesR1LiveSettings()`: the F1 V3 8K dongle shares the WE
+   * command framing but keeps the generic settings map, so it must not take
+   * R1 paths. The A9 Ultimate path keeps its own narrower gate above.
+   */
+  private supportsReceiverTelemetry(): boolean {
+    if (this.isR1() && this.usesR1LiveSettings()) return true;
+    if (this.usesA9UltimateReceiverTelemetry()) return true;
+    if (this.device.vendorId !== VENDOR_ID.atk || this.device.productId !== ATK_F1_V3_8K_RECEIVER_PID) {
+      return false;
+    }
+    const hasWeCollection = (collection: HIDCollectionInfo): boolean =>
+      (collection.usagePage === 0xff02 && collection.usage === 0x0002)
+      || collection.children.some(hasWeCollection);
+    return this.device.collections.some(hasWeCollection);
+  }
+
+  /** Transports whose system-row stage-count write has a verified generic path. */
+  private usesVerifiedStageCountTransport(): boolean {
+    return this.usesVerifiedR1WiredTransport()
+      || this.usesVerifiedR1ProMaxReceiverTransport()
+      || this.usesR1CompxReceiver()
+      || this.isA9Ultimate()
+      || (this.supportsReceiverTelemetry() && !this.isR1())
+      || this.isF1V3UltimatePlus();
   }
 
   /**
