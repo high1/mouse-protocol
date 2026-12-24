@@ -53,6 +53,7 @@ import {
   atkPackButtonAssignment,
   atkUnpackAtkR1MacroActions,
   atkPackSensorMode,
+  atkPackSensorModeInto,
   atkPackAntiMistouch,
   atkPackVxeR1LiveSetting,
   atkPackVxeR1PollingSetting,
@@ -1636,14 +1637,22 @@ export class AtkHidClient {
     };
   }
 
-  /** Write one sensor mode and require readback; F1 Ultimate and A9 Ultimate. */
+  /**
+   * Write one sensor mode and require readback; F1 Ultimate family and A9
+   * Ultimate. The F1 family row is patched in place: bytes 0-3 carry other
+   * fields (bytes 2-3 mirror the sleep units on the F1 V3) that a
+   * template-built row would silently reset — ATK HUB preserves them the
+   * same way.
+   */
   async setAtkSensorMode(mode: number): Promise<number> {
     await this.identify();
-    if (!this.isF1Ultimate() && !this.isA9Ultimate()) {
+    if (!this.isF1UltimateFamily() && !this.isA9Ultimate()) {
       throw new Error("Sensor modes are not available on this connection.");
     }
-    const row = atkPackSensorMode(mode);
-    if (!row) throw new Error("Sensor mode must be 0, 1, or 2.");
+    if (!Number.isInteger(mode) || mode < 0 || mode > 2) {
+      throw new Error("Sensor mode must be 0, 1, or 2.");
+    }
+    const row = atkPackSensorMode(mode)!;
     if (this.isA9Ultimate()) {
       // A9 preserves the unknown bytes 0-3 (the live row can carry [1,0x54]
       // instead of HUB's [0,0x55]) and only replaces the mode pair. Hold the
@@ -1672,7 +1681,10 @@ export class AtkHidClient {
       await this.commitA9Settings();
       return confirmed;
     }
-    await this.write(ATK_SENSOR_PERFORMANCE_REGISTER, row);
+    const current = await this.read(ATK_SENSOR_PERFORMANCE_REGISTER, 6);
+    const patched = atkPackSensorModeInto(current, mode);
+    if (!patched) throw new Error("The mouse returned an unreadable sensor-mode row.");
+    await this.write(ATK_SENSOR_PERFORMANCE_REGISTER, patched);
     const confirmed = atkDecodeSensorMode(
       await this.read(ATK_SENSOR_PERFORMANCE_REGISTER, 6),
     );
@@ -2089,6 +2101,24 @@ export class AtkHidClient {
 
     if (confirmed !== units * SLEEP_STEP_SECONDS) {
       throw new Error(`The mouse kept a ${confirmed} second sleep timeout instead of ${seconds} seconds.`);
+    }
+    if (this.isF1V3UltimatePlus()) {
+      // ATK HUB mirrors the sleep units into the sensor-performance row
+      // (bytes 2-3 at 0x00b5) on every sleep change — captured on the F1 V3
+      // Ultimate+ over both transports. Keep the mirror in step (preserving
+      // the mode pair); the advanced row above is confirmed and authoritative
+      // for our reads, so a failed mirror must not fail the sleep change
+      // itself. F1 V3 only: what bytes 2-3 mean on the F1 Ultimate 2.0 has
+      // not been captured, so its row is left untouched.
+      try {
+        await this.inRowTransaction(async () => {
+          const row = Array.from(await this.read(ATK_SENSOR_PERFORMANCE_REGISTER, 6));
+          row.splice(2, 2, ...wePackScalarPair(units));
+          await this.write(ATK_SENSOR_PERFORMANCE_REGISTER, row);
+        });
+      } catch {
+        // Mirror is best-effort; see above.
+      }
     }
     this.patch({ sleepTimeout: confirmed });
     await this.commitA9Settings();

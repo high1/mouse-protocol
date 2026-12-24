@@ -1080,6 +1080,25 @@ export function atkPackSensorMode(mode: number): number[] | null {
   return [0, CHECKSUM_TOTAL, ...ATK_SENSOR_PERFORMANCE_MARKER, mode, (CHECKSUM_TOTAL - mode) & 0xff];
 }
 
+/**
+ * Patch the mode pair (bytes 4-5) of a sensor-performance row read from the
+ * device, preserving the other two pairs, or null when the row's checksums
+ * or the mode are invalid. Bytes 0-3 carry other fields (on the F1 V3
+ * Ultimate+ bytes 2-3 mirror the sleep timeout) that a template-built row
+ * would silently reset — ATK HUB patches the read row the same way.
+ */
+export function atkPackSensorModeInto(
+  row: Uint8Array | readonly number[],
+  mode: number,
+): number[] | null {
+  if (!Number.isInteger(mode) || mode < 0 || mode > 2) return null;
+  if (row.length < 6) return null;
+  for (let offset = 0; offset < 6; offset += 2) {
+    if (((row[offset]! + row[offset + 1]!) & 0xff) !== CHECKSUM_TOTAL) return null;
+  }
+  return [...row.slice(0, 4), mode, (CHECKSUM_TOTAL - mode) & 0xff];
+}
+
 /** Decode the mode of a 6-byte sensor-performance row, or null when invalid. */
 export function atkDecodeSensorMode(data: Uint8Array | readonly number[]): number | null {
   if (data.length < 6) return null;
