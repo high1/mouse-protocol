@@ -337,6 +337,157 @@ test("R1 receiver telemetry reads online identity and pairing countdown without 
   assert.equal((fake as unknown as FakeAtkDevice).sent.some(({ data }) => data[0] === 0x05), false);
 });
 
+test("F1 V3 8K dongle reads receiver telemetry without taking R1 settings paths", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0, [0x01, 0x3e]), // CID/MID 1,62 — F1 V3 Ultimate+
+    reply(0x03, 0, [1, 0xaa, 0xbb, 0xcc]),
+  ];
+  const client = new AtkHidClient(fake);
+  assert.deepEqual(await client.readR1ReceiverInfo(), {
+    online: true,
+    status: 1,
+    rfId: "CCBBAA",
+    pairingStatus: null,
+    pairingSecondsRemaining: null,
+  });
+  assert.equal(client.isR1(), false, "telemetry must not switch this dongle to R1 settings");
+  assert.deepEqual((fake as unknown as FakeAtkDevice).sent.map(({ data }) => data[0]), [0x10, 0x03]);
+});
+
+test("receiver telemetry is refused on an ATK device without a telemetry transport", async () => {
+  const fake = device(0x12fa, "ATK F1 V3 ULTIMATE");
+  await assert.rejects(new AtkHidClient(fake).readR1ReceiverInfo(), /verified receiver transport/);
+});
+
+/** Reply stream for a full F1 V3 Ultimate+ readStatus, in driver read order. */
+function f1V3StatusReplies(stages: readonly number[], activeStage: number): number[][] {
+  const systemRow = [
+    ...wePackScalarPair(0x10), // 2000 Hz polling code
+    ...wePackScalarPair(stages.length),
+    ...wePackScalarPair(activeStage),
+  ];
+  return [
+    reply(0x10, 0, [0x01, 0x3e]), // CID/MID 1,62 — F1 V3 Ultimate+
+    reply(0x04, 0, [0x2d, 0x01]),
+    reply(0x08, 0x0000, systemRow),
+    ...stages.map((dpi, index) =>
+      reply(0x08, 0x1b00 + index * 6, atkPackDpiStageForSensor("PAW3955Master", dpi, dpi)!)),
+    reply(0x12, 0, [0x05, 0x0a]),
+    reply(0x08, 0x000a, wePackScalarPair(1)),
+    // Debounce 8 ms, motion off, sleep 300 s, straight-line off, ripple off.
+    reply(0x08, 0x00a9, [0x08, 0x4d, 0x00, 0x55, 0x1e, 0x37, 0x00, 0x55, 0x00, 0x55]),
+    // Sensor row as captured: [1] [sleep mirror 3 = 30 s] [mode 1 = Shard].
+    reply(0x08, 0x00b5, [0x01, 0x54, 0x03, 0x52, 0x01, 0x54]),
+    // System row as captured: anti-mistouch off (DPI toggle read lands in a later commit).
+    reply(0x08, 0x0000, [...systemRow, 0x00, 0x55, 0x80, 0xd5]),
+    reply(0x17, 0, [0x00]), // long-range read: off
+    reply(0x08, 0x00bd, [0x00, 0x55, 0x00, 0x55]),
+  ];
+}
+
+test("F1 V3 dongle publishes its real DPI stages instead of generic presets", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = f1V3StatusReplies([400, 800, 1600], 1);
+  const client = new AtkHidClient(fake);
+  // The telemetry read is covered separately; stub it to keep this reply stream
+  // focused on the stage table the app renders.
+  client.readR1ReceiverInfo = async () => ({
+    online: true, status: 1, rfId: "AABBCC", pairingStatus: null, pairingSecondsRemaining: null,
+  });
+
+  const status = await client.readStatus();
+  assert.equal(status.name, "ATK F1 V3 Ultimate+");
+  assert.equal(client.displayName(), "ATK F1 V3 Ultimate+");
+  assert.equal(client.maxDpi(), 40000);
+  assert.equal(status.ui?.statusNote, undefined, "supported model carries no generic-protocol note");
+  assert.deepEqual(status.dpiStages, [400, 800, 1600]);
+  assert.equal(status.activeDpiStage, 1);
+  assert.deepEqual(status.ui?.dpiStageEditor, {
+    maxStages: 8,
+    countEditable: true,
+    minDpi: 50,
+    maxDpi: 40000,
+    stepDpi: 50,
+  });
+  assert.equal(status.ui?.hideSingleDpi, true);
+  assert.equal(status.atkSensorMode, 1);
+  assert.equal(status.atkAntiMistouchMs, 0);
+  assert.equal(status.longRangeMode, false);
+  assert.equal(status.angleSnapping, false, "straight-line follows the advanced flag, not the angle group");
+  assert.equal(status.debounceMs, 8);
+  assert.equal(status.sleepTimeout, 300);
+  assert.deepEqual(client.getDebounceOptions(), [0, 1, 2, 4, 8, 15, 20]);
+  assert.deepEqual(client.getSleepOptions(), [30, 60, 120, 180, 300, 1200, 1500, 1800]);
+  assert.equal(client.getDebounceMaxMs(), 20);
+});
+
+test("F1 V3 dongle publishes the stage editor (and hides Single) at one stage", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = f1V3StatusReplies([800], 0);
+  const client = new AtkHidClient(fake);
+  client.readR1ReceiverInfo = async () => ({
+    online: true, status: 1, rfId: "AABBCC", pairingStatus: null, pairingSecondsRemaining: null,
+  });
+
+  const status = await client.readStatus();
+  assert.deepEqual(status.dpiStages, [800]);
+  assert.ok(status.ui?.dpiStageEditor, "editor is published regardless of stage count");
+  assert.equal(status.ui?.hideSingleDpi, true);
+});
+
+test("F1 V3 wired (0x12a7) publishes the same supported status over ff02", async () => {
+  const fake = device(0x12a7, "ATK F1 V3 ULTIMATE+");
+  (fake as unknown as FakeAtkDevice).replies = f1V3StatusReplies([400, 800, 1200], 1);
+  const client = new AtkHidClient(fake);
+
+  const status = await client.readStatus();
+  assert.equal(status.name, "ATK F1 V3 Ultimate+");
+  assert.equal(status.connectionType, "Wired");
+  assert.equal(status.connectionDetail, "Wired USB");
+  assert.equal(status.ui?.statusNote, undefined);
+  assert.equal(status.ui?.hideSingleDpi, true);
+  assert.ok(status.ui?.dpiStageEditor);
+  assert.deepEqual(status.dpiStages, [400, 800, 1200]);
+  assert.equal(status.atkSensorMode, 1);
+  assert.equal(status.atkAntiMistouchMs, 0);
+  assert.equal(status.longRangeMode, false);
+  assert.equal(status.atkReceiver, undefined);
+});
+
+test("F1 V3 wired stage count edits over the generic system-row path up to 8", async () => {
+  const fake = device(0x12a7, "ATK F1 V3 ULTIMATE+");
+  const stages = [400, 800, 1200, 1600, 2000, 2400, 2800, 3200];
+  const before = [0x10, 0x45, 0x03, 0x52, 0x01, 0x54, 0x00, 0x55, 0x80, 0xd5];
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x3e]),
+    reply(0x08, 0x0000, before),
+    reply(0x08, 0x0000, [...before.slice(0, 2), 0x08, 0x4d, ...before.slice(4)]),
+    ...stages.map((dpi, index) =>
+      reply(0x08, 0x1b00 + index * 6, atkPackDpiStageForSensor("PAW3955Master", dpi, dpi)!)),
+  ];
+
+  assert.equal(await new AtkHidClient(fake).setDpiStageCount(8), 8);
+  assert.deepEqual(Array.from(wrote(fake).subarray(5, 15)).slice(2, 4), [0x08, 0x4d]);
+});
+
+test("the F1 V3 8K receiver is wireless by product ID, not only by product string", () => {
+  assert.equal(new AtkHidClient(device(0x1278, "ATK F1 V3 ULTIMATE+")).isWireless(), true);
+  assert.equal(new AtkHidClient(device(0x12a7, "ATK F1 V3 ULTIMATE+")).isWireless(), false);
+  assert.equal(new AtkHidClient(device(0x1278, "Wireless mouse 8k dongle-L")).isWireless(), true);
+});
+
+test("the 1,63 catalog twin stays outside the F1 V3 supported scope", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [reply(0x10, 0, [0x01, 0x3f])]; // CID/MID 1,63
+  const client = new AtkHidClient(fake);
+
+  await assert.rejects(client.setAtkSensorMode(1), /not available on this connection/);
+  await assert.rejects(client.setAntiMistouchMs(100), /not available on this connection/);
+  await assert.rejects(client.setDongleLight(2), /not available on this connection/);
+  await assert.rejects(client.setLongRangeMode(true), /not available on this connection/);
+});
+
 test("R1 receiver pairing sends the verified R1 SE+ identity", async () => {
   const fake = device(0xf58e, "VXE Mouse 1K Dongle");
   Object.assign(fake, { vendorId: 0x3554 });
