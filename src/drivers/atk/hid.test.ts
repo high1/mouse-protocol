@@ -488,6 +488,61 @@ test("the 1,63 catalog twin stays outside the F1 V3 supported scope", async () =
   await assert.rejects(client.setLongRangeMode(true), /not available on this connection/);
 });
 
+test("F1 V3 setSensorMode patches only the mode pair of the captured row", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x3e]), // CID/MID 1,62
+    reply(0x08, 0x00b5, [0x01, 0x54, 0x03, 0x52, 0x01, 0x54]),
+    reply(0x08, 0x00b5, [0x01, 0x54, 0x03, 0x52, 0x02, 0x53]),
+  ];
+
+  assert.equal(await new AtkHidClient(fake).setAtkSensorMode(2), 2);
+  assert.deepEqual(
+    Array.from(wrote(fake).subarray(5, 11)),
+    [0x01, 0x54, 0x03, 0x52, 0x02, 0x53],
+    "the sleep-mirror pair survives the mode write",
+  );
+});
+
+test("F1 V3 setSleepTimeout mirrors the units into the sensor row", async () => {
+  const fake = device(0x1278, "Wireless mouse 8k dongle-L");
+  const advanced = [0x00, 0x55, 0x00, 0x55, 0x03, 0x52, 0x00, 0x55, 0x00, 0x55];
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x3e]),
+    reply(0x08, 0x00a9, advanced),
+    reply(0x08, 0x00a9, [...advanced.slice(0, 4), 0x12, 0x43, ...advanced.slice(6)]),
+    reply(0x08, 0x00b5, [0x01, 0x54, 0x03, 0x52, 0x01, 0x54]),
+  ];
+
+  assert.equal(await new AtkHidClient(fake).setSleepTimeout(180), 180);
+  const writes = (fake as unknown as FakeAtkDevice).sent
+    .filter(({ reportId, data }) => reportId === 8 && data[0] === 0x07)
+    .map(({ data }) => data);
+  assert.equal(writes.length, 2);
+  assert.deepEqual(Array.from(writes[0]!.subarray(5, 15)).slice(4, 6), [0x12, 0x43]);
+  assert.deepEqual(
+    Array.from(writes[1]!.subarray(5, 11)),
+    [0x01, 0x54, 0x12, 0x43, 0x01, 0x54],
+    "sensor row keeps its mode pair and gains the new sleep units",
+  );
+});
+
+test("F1 Ultimate 2.0 sleep writes only the advanced row (no sensor-row mirror)", async () => {
+  const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
+  const advanced = [0x00, 0x55, 0x00, 0x55, 0x06, 0x4f, 0x00, 0x55, 0x00, 0x55];
+  (fake as unknown as FakeAtkDevice).replies = [
+    reply(0x10, 0x0000, [0x01, 0x08]),
+    reply(0x08, 0x00a9, advanced),
+    reply(0x08, 0x00a9, [...advanced.slice(0, 4), 0x12, 0x43, ...advanced.slice(6)]),
+  ];
+
+  assert.equal(await new AtkHidClient(fake).setSleepTimeout(180), 180);
+  const writes = (fake as unknown as FakeAtkDevice).sent
+    .filter(({ reportId, data }) => reportId === 8 && data[0] === 0x07);
+  assert.equal(writes.length, 1, "bytes 2-3 of the 1,8 sensor row are not a captured sleep mirror");
+  assert.deepEqual([...writes[0]!.data.subarray(2, 4)], [0x00, 0xa9]);
+});
+
 test("R1 receiver pairing sends the verified R1 SE+ identity", async () => {
   const fake = device(0xf58e, "VXE Mouse 1K Dongle");
   Object.assign(fake, { vendorId: 0x3554 });
@@ -2212,6 +2267,7 @@ test("F1 Ultimate setSensorMode writes the 0x00b5 row and reads it back", async 
   const fake = device(0x11d9, "Wireless mouse 8k dongle-L");
   (fake as unknown as FakeAtkDevice).replies = [
     reply(0x10, 0x0000, [0x01, 0x08]),
+    reply(0x08, 0x00b5, [0x00, 0x55, 0x06, 0x4f, 0x01, 0x54]),
     reply(0x08, 0x00b5, [0x00, 0x55, 0x06, 0x4f, 0x02, 0x53]),
   ];
 
